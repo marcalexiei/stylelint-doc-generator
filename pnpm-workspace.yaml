@@ -16,6 +16,9 @@ catalogs:
     '@marcalexiei/prettier-config': '2.0.0'
     prettier: '3.10.1'
 
+    # only used in the specs of the formatter
+    oxfmt: '0.84.0'
+
 overrides:
   # vitest declares an optional `@types/node` peer: without a version here the
   # projects that don't depend on `@types/node` themselves resolve a second copy

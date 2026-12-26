@@ -27,7 +27,7 @@ pnpm run validate      # everything except `test:plugins`
 | `config.ts`       | options, defaults and validation                          |
 | `load-rules.ts`   | the plugin's rules, whatever shape it exports them in     |
 | `docs-files.ts`   | files read and changed in memory, with their line endings |
-| `formatter.ts`    | formats in memory with the project's own Prettier         |
+| `formatter.ts`    | formats in memory with the project's Prettier or Oxfmt    |
 | `markdown.ts`     | markers, sections, introductions and links                |
 | `rule-list.ts`    | the rule list                                             |
 | `rule-notices.ts` | the notices in rule docs                                  |

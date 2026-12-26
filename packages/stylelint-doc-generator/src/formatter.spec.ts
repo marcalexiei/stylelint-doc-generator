@@ -1,6 +1,7 @@
-import { mkdir, rename } from 'node:fs/promises';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
@@ -11,6 +12,14 @@ const require = createRequire(import.meta.url);
 const PRETTIER = {
   'node_modules/prettier/index.js': `module.exports = require(${JSON.stringify(require.resolve('prettier'))});`,
 };
+const OXFMT = {
+  'node_modules/oxfmt/package.json': '{}',
+  'node_modules/oxfmt/bin/oxfmt': `import(${JSON.stringify(pathToFileURL(path.join(path.dirname(require.resolve('oxfmt/package.json')), 'bin/oxfmt')))});`,
+};
+const FORMATTERS = [
+  ['prettier', PRETTIER, '.prettierrc'],
+  ['oxfmt', OXFMT, '.oxfmtrc.json'],
+] as const;
 const COMPACT = /^\| Rule \| Description \|$/m;
 const ALIGNED = /^\| Rule {2,}\| Description \|$/m;
 
@@ -23,58 +32,13 @@ describe('formatter', () => {
     await expect(plugin.generateFile('README.md')).resolves.toMatch(COMPACT);
   });
 
-  it('finds the one of the project', async () => {
-    const plugin = await createPlugin({ a: {} }, { ...PRETTIER, '.prettierrc': '{}' });
-
-    await expect(plugin.generateFile('README.md')).resolves.toMatch(ALIGNED);
-    await expect(plugin.generateFile('README.md', { formatter: false })).resolves.toMatch(COMPACT);
-  });
-
-  it('uses the given one', async () => {
-    const plugin = await createPlugin({ a: {} }, PRETTIER);
-
-    await expect(plugin.generateFile('README.md', { formatter: 'prettier' })).resolves.toMatch(
-      ALIGNED,
-    );
-  });
-
-  it('leaves ignored files alone', async () => {
+  it('prefers Prettier if both are set up', async () => {
     const plugin = await createPlugin(
       { a: {} },
-      { ...PRETTIER, '.prettierrc': '{}', '.prettierignore': '*.md' },
+      { ...PRETTIER, ...OXFMT, '.prettierrc': '{}', '.oxfmtrc.json': '{' },
     );
 
-    await expect(plugin.generateFile('README.md')).resolves.toMatch(COMPACT);
-  });
-
-  it('leaves files alone if Prettier is installed but not set up', async () => {
-    const plugin = await createPlugin({ a: {} }, PRETTIER);
-
-    await expect(plugin.generateFile('README.md')).resolves.toMatch(COMPACT);
-  });
-
-  it('needs Prettier only when asked for it', async () => {
-    const plugin = await createPlugin({ a: {} }, { '.prettierrc': '{}' });
-
-    await expect(plugin.generateFile('README.md')).resolves.toMatch(COMPACT);
-    await expect(plugin.generate({ formatter: 'prettier' })).rejects.toThrow(
-      '`formatter` is "prettier", but Prettier isn\'t installed',
-    );
-  });
-
-  it('uses the one at the root of a monorepo', async () => {
-    const root = await createPlugin({}, { ...PRETTIER, 'package.json': '{ "prettier": {} }' });
-    const plugin = await createPlugin({ a: {} });
-    const cwd = path.join(root.cwd, 'packages/foo');
-    await mkdir(cwd, { recursive: true });
-    await Promise.all(
-      ['package.json', 'index.js', 'README.md', 'src'].map(async (file) =>
-        rename(path.join(plugin.cwd, file), path.join(cwd, file)),
-      ),
-    );
-
-    const changes = await generate({}, cwd);
-    expect(changes[0]?.after).toMatch(ALIGNED);
+    await expect(plugin.generateFile('README.md')).resolves.toMatch(ALIGNED);
   });
 
   it('formats after `postprocess`', async () => {
@@ -84,13 +48,56 @@ describe('formatter', () => {
       /\n- b\n$/,
     );
   });
+});
 
-  it('explains why formatting failed', async () => {
-    const plugin = await createPlugin(
-      { a: {} },
-      { ...PRETTIER, '.prettierrc': '{ "parser": "x" }' },
+describe.each(FORMATTERS)('formatter: %s', (formatter, installed, configFile) => {
+  it('is found by its config', async () => {
+    const plugin = await createPlugin({ a: {} }, { ...installed, [configFile]: '{}' });
+
+    await expect(plugin.generateFile('README.md')).resolves.toMatch(ALIGNED);
+    await expect(plugin.generateFile('README.md', { formatter: false })).resolves.toMatch(COMPACT);
+  });
+
+  it('is used without a config only when named', async () => {
+    const plugin = await createPlugin({ a: {} }, installed);
+
+    await expect(plugin.generateFile('README.md')).resolves.toMatch(COMPACT);
+    await expect(plugin.generateFile('README.md', { formatter })).resolves.toMatch(ALIGNED);
+  });
+
+  it('has to be installed only when named', async () => {
+    const plugin = await createPlugin({ a: {} }, { [configFile]: '{}' });
+
+    await expect(plugin.generateFile('README.md')).resolves.toMatch(COMPACT);
+    await expect(plugin.generate({ formatter })).rejects.toThrow(
+      `\`formatter\` is "${formatter}", but it isn't installed`,
+    );
+  });
+
+  it('is found at the root of a monorepo, with its ignored files', async () => {
+    const root = await createPlugin({}, { ...installed, [configFile]: '{}' });
+    const plugin = await createPlugin({ a: {} });
+    const cwd = path.join(root.cwd, 'packages/foo');
+    await mkdir(cwd, { recursive: true });
+    await Promise.all(
+      ['package.json', 'index.js', 'README.md', 'src'].map(async (file) =>
+        rename(path.join(plugin.cwd, file), path.join(cwd, file)),
+      ),
     );
 
-    await expect(plugin.generate()).rejects.toThrow(/^Prettier can't format .+README\.md: /);
+    const [aligned] = await generate({}, cwd);
+    expect(aligned.after).toMatch(ALIGNED);
+
+    await writeFile(path.join(root.cwd, '.prettierignore'), '*.md');
+    const [ignored] = await generate({}, cwd);
+    expect(ignored.after).toMatch(COMPACT);
+  });
+
+  it('explains why formatting failed', async () => {
+    const plugin = await createPlugin({ a: {} }, { ...installed, [configFile]: '{' });
+
+    await expect(plugin.generate()).rejects.toThrow(
+      new RegExp(`^${formatter} can't format .+README\\.md: `),
+    );
   });
 });

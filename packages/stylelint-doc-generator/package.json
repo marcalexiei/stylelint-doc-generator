@@ -50,6 +50,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:dev",
+    "oxfmt": "catalog:dev",
     "prettier": "catalog:dev",
     "tsdown": "catalog:dev",
     "typescript": "catalog:dev",

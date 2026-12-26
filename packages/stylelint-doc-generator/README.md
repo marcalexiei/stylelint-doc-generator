@@ -46,19 +46,19 @@ export default defineConfig({
 });
 ```
 
-| Option         | Default                        | Description                                                                                |
-| :------------- | :----------------------------- | :----------------------------------------------------------------------------------------- |
-| `plugin`       | entry point in `package.json`  | Path to the plugin                                                                         |
-| `ruleList`     | `'README.md'`                  | File with the rule list, `false` for none                                                  |
-| `ruleDocs`     | `'src/rules/{name}/README.md'` | Docs of each rule: a file, or a section as in `'README.md#{name}'`                         |
-| `format`       | `'table'`                      | `'table'` or `'list'`                                                                      |
-| `groups`       | none                           | Headings to put the rules under; the most specific pattern wins                            |
-| `headingLevel` | `3`                            | Level of the group headings                                                                |
-| `presets`      | none                           | Stylelint configs to mark rules with                                                       |
-| `notices`      | `true`                         | Whether to add notices to the rule docs                                                    |
-| `description`  | none                           | `(rule, docs) => string`, to get descriptions from elsewhere                               |
-| `formatter`    | `'auto'`                       | `'auto'` for the project's Prettier if it has a config, `'prettier'`, or `false`           |
-| `postprocess`  | none                           | `(content, filePath) => string`, to change files before they're formatted; it can be async |
+| Option         | Default                        | Description                                                                                           |
+| :------------- | :----------------------------- | :---------------------------------------------------------------------------------------------------- |
+| `plugin`       | entry point in `package.json`  | Path to the plugin                                                                                    |
+| `ruleList`     | `'README.md'`                  | File with the rule list, `false` for none                                                             |
+| `ruleDocs`     | `'src/rules/{name}/README.md'` | Docs of each rule: a file, or a section as in `'README.md#{name}'`                                    |
+| `format`       | `'table'`                      | `'table'` or `'list'`                                                                                 |
+| `groups`       | none                           | Headings to put the rules under; the most specific pattern wins                                       |
+| `headingLevel` | `3`                            | Level of the group headings                                                                           |
+| `presets`      | none                           | Stylelint configs to mark rules with                                                                  |
+| `notices`      | `true`                         | Whether to add notices to the rule docs                                                               |
+| `description`  | none                           | `(rule, docs) => string`, to get descriptions from elsewhere                                          |
+| `formatter`    | `'auto'`                       | `'auto'` for your project's Prettier or Oxfmt if it has a config, `'prettier'`, `'oxfmt'`, or `false` |
+| `postprocess`  | none                           | `(content, filePath) => string`, to change files before they're formatted; it can be async            |
 
 ## Credits
 

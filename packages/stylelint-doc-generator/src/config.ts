@@ -60,11 +60,11 @@ export interface Config {
    */
   description?: (rule: Rule, docs: string) => string | undefined;
   /**
-   * `'auto'` formats generated files with Prettier if the project has a config for it,
-   * and `'prettier'` does without one too. Use `postprocess` for any other formatter.
+   * `'auto'` formats generated files with Prettier or Oxfmt if the project has a config for it,
+   * and naming one does without a config too. Use `postprocess` for any other formatter.
    * @default 'auto'
    */
-  formatter?: 'auto' | 'prettier' | false;
+  formatter?: 'auto' | 'prettier' | 'oxfmt' | false;
   /** Change generated files before they are formatted, and then written or checked. */
   postprocess?: (content: string, filePath: string) => string | Promise<string>;
 }
@@ -133,8 +133,8 @@ const VALIDATORS: Record<keyof Config, Validator> = {
   ],
   notices: [(value): boolean => typeof value === 'boolean', 'a boolean'],
   formatter: [
-    (value): boolean => value === 'auto' || value === 'prettier' || value === false,
-    '"auto", "prettier" or false',
+    (value): boolean => value === false || ['auto', 'prettier', 'oxfmt'].includes(value as string),
+    '"auto", "prettier", "oxfmt" or false',
   ],
   description: [isFunction, 'a function'],
   postprocess: [isFunction, 'a function'],
