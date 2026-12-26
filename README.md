@@ -21,12 +21,17 @@ It reads your plugin's rules and writes:
 - the rule list in your `README.md`, as a table or a list
 - a notice in the docs of each autofixable or deprecated rule
 
-For example:
+The list can be a table, which is the default:
 
 | Rule                                      | Description                           | ✅  | 🔧  |
 | :---------------------------------------- | :------------------------------------ | :-: | :-: |
 | [`at-else-empty-line-before`](#rule-list) | Require an empty line before `@else`. |     | 🔧  |
 | [`at-if-no-null`](#rule-list)             | Disallow `null` in `@if` statements.  | ✅  |     |
+
+Or a list, with [`format: 'list'`](#config):
+
+- [`at-else-empty-line-before`](#rule-list): Require an empty line before `@else` (Autofixable).
+- [`at-if-no-null`](#rule-list): Disallow `null` in `@if` statements (Recommended).
 
 ## Usage
 
