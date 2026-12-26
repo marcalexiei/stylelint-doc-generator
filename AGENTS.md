@@ -5,7 +5,7 @@ Instructions for any coding agent working in this repo.
 
 ## Repository overview
 
-pnpm monorepo with one published package, `stylelint-doc-generator` (`packages/stylelint-doc-generator/`). Its setup follows [eslint-zod](https://github.com/marcalexiei/eslint-zod).
+A command-line tool, published as `stylelint-doc-generator`. Its setup follows [eslint-zod](https://github.com/marcalexiei/eslint-zod).
 
 ## Common commands
 
@@ -42,10 +42,10 @@ pnpm run validate      # everything except `test:plugins`
 
 ## Changesets
 
-Every change to the published package needs a `.changeset/<adjective-noun-verb>.md` file: a conventional-commits title (`feat:`, `fix:`, …, as `pnpm run lint:changesets` checks) plus at most one short sentence.
+Every change that users can notice needs a `.changeset/<adjective-noun-verb>.md` file: a conventional-commits title (`feat:`, `fix:`, …, as `pnpm run lint:changesets` checks) plus at most one short sentence.
 
 ## Code style
 
-- Keep the package's README short: one row per option, with details in the types in `config.ts`.
+- Keep the README short: one row per option, with details in the types in `config.ts`.
 - Comments say why, in one line where possible. Prefer no comment to one that restates the code.
 - Coverage thresholds in `vitest.config.ts` only go up.

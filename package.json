@@ -1,50 +1,85 @@
 {
-  "name": "stylelint-doc-generator-monorepo",
-  "private": true,
+  "name": "stylelint-doc-generator",
+  "version": "0.0.0",
+  "description": "Generate and check the rule docs of Stylelint plugins",
+  "keywords": [
+    "docs",
+    "documentation",
+    "generator",
+    "stylelint",
+    "stylelint-plugin"
+  ],
+  "homepage": "https://github.com/marcalexiei/stylelint-doc-generator#readme",
+  "bugs": {
+    "url": "https://github.com/marcalexiei/stylelint-doc-generator/issues"
+  },
   "license": "MIT",
   "author": "Marco Pasqualetti @marcalexiei",
   "repository": {
     "type": "git",
     "url": "https://github.com/marcalexiei/stylelint-doc-generator"
   },
+  "bin": "./dist/bin.mjs",
+  "files": [
+    "dist"
+  ],
   "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "build": "pnpm -r build",
-    "typecheck": "tsc -b",
+    "build": "tsdown",
+    "typecheck": "tsc",
     "lint": "oxlint",
     "lint:ci": "oxlint --format=github",
     "lint:fix": "oxlint --fix",
     "lint:knip": "knip",
     "lint:changesets": "changesets-changelog-github-conventional check",
-    "lint:publish": "pnpm -r lint:publish",
+    "lint:publish": "attw --pack . --profile esm-only && ./dist/bin.mjs --version",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:plugins": "pnpm -r test:plugins",
+    "test:plugins": "vitest run --root e2e",
     "release": "pnpm run build && changeset publish",
     "release:version": "changeset version && changesets-changelog-github-conventional format",
     "validate": "pnpm run format && pnpm run lint:changesets && pnpm run build && pnpm run lint && pnpm run lint:knip && pnpm run lint:publish && pnpm run test && pnpm run typecheck",
     "prepare": "lefthook install"
   },
+  "dependencies": {
+    "diff": "^9.0.0"
+  },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.6",
     "@changesets/cli": "3.2.0",
     "@marcalexiei/oxlint-config": "1.13.3",
-    "@marcalexiei/prettier-config": "catalog:dev",
+    "@marcalexiei/prettier-config": "2.0.1",
     "@types/node": "26.6.12",
-    "@vitest/coverage-v8": "catalog:dev",
+    "@vitest/coverage-v8": "5.1.2",
     "changesets-changelog-github-conventional": "0.2.0",
     "knip": "6.57.0",
     "lefthook": "2.3.3",
+    "oxfmt": "0.84.0",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
-    "prettier": "catalog:dev",
-    "typescript": "catalog:dev",
-    "vitest": "catalog:dev"
+    "prettier": "3.10.3",
+    "tsdown": "0.23.11",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   },
   "prettier": "@marcalexiei/prettier-config",
   "engines": {
-    "node": "^20 || ^22 || >=24"
+    "node": "^20.19 || ^22.12 || >=24"
   },
   "packageManager": "pnpm@12.30.1+sha512.d097715d3b7b03933428fe0674dbcebd8feba73d08a05d9e0280138846b4aefecf56d8bf809fca0cd7e7362f28e16cb5fdd5fcd9effd5b44269da9895d4ac7a9"
 }
