@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+
+import { FIXABLE_NOTICE, LIST_MARKERS, createPlugin } from './spec-helpers.js';
+
+import type { Config } from './index.js';
+
+const RULE = 'Object.assign(() => {}, { meta: { fixable: true } })';
+const LIST = '- [`a`](./src/rules/a/README.md): Disallow a (Autofixable).';
+
+describe('plugin entry points', () => {
+  it.each([
+    ['main', { main: './index.js' }],
+    ['a default main', {}],
+    ['exports', { exports: './index.js' }],
+    ['export conditions', { exports: { types: './index.d.ts', default: './index.js' } }],
+    [
+      'nested export conditions',
+      { exports: { '.': { require: './index.cjs', import: { default: './index.js' } } } },
+    ],
+  ])('finds %s', async (_name, fields) => {
+    const plugin = await createPlugin(
+      { a: { meta: { fixable: true } } },
+      { 'package.json': JSON.stringify({ type: 'module', ...fields }) },
+    );
+
+    await expect(plugin.generateList()).resolves.toBe(LIST);
+  });
+
+  it.each([
+    ['a single plugin', `export default { ruleName: 'foo/a', rule: ${RULE} };`],
+    ['lazy rules', `export default [{ ruleName: 'foo/a', rule: Promise.resolve(${RULE}) }];`],
+    ['rules by name', `export default { a: ${RULE} };`],
+    [
+      'a rule registered once per syntax',
+      `export default [{ ruleName: 'foo/a', rule: ${RULE} }, { ruleName: 'foo/scss/a', rule: ${RULE} }];`,
+    ],
+    [
+      'a nested default export',
+      `export default { __esModule: true, default: [{ ruleName: 'foo/a', rule: ${RULE} }] };`,
+    ],
+  ])('loads %s', async (_name, content) => {
+    const plugin = await createPlugin({ a: {} }, { 'index.js': content });
+
+    await expect(plugin.generateList()).resolves.toBe(LIST);
+  });
+});
+
+describe('rules documented as sections of one file', () => {
+  const readme = `# foo
+
+${LIST_MARKERS}
+
+## Rules
+
+### foo/no-a
+
+Disallow a. See [options](#options).
+
+#### Options
+
+\`\`\`css
+### No B
+\`\`\`
+
+### No B
+
+Disallow b.
+
+## License
+`;
+  const rules = { 'no-a': { meta: { fixable: true } }, 'no-b': { meta: { fixable: true } } };
+
+  it('lists rules with links to their sections', async () => {
+    const plugin = await createPlugin(rules, { 'README.md': readme });
+
+    await expect(plugin.generateList({ ruleDocs: 'README.md#{name}' })).resolves.toBe(
+      '- [`no-a`](#foono-a): Disallow a. See [options](#options) (Autofixable).\n- [`no-b`](#no-b): Disallow b (Autofixable).',
+    );
+  });
+
+  it('links to sections of another file', async () => {
+    const plugin = await createPlugin(rules, { 'docs/rules.md': readme });
+
+    await expect(plugin.generateList({ ruleDocs: 'docs/rules.md#{name}' })).resolves.toContain(
+      '- [`no-a`](./docs/rules.md#foono-a): Disallow a. See [options](./docs/rules.md#options) (Autofixable).',
+    );
+  });
+
+  it('adds notices to each section', async () => {
+    const plugin = await createPlugin(rules, { 'README.md': readme });
+    const content = await plugin.generateFile('README.md', { ruleDocs: 'README.md#{name}' });
+
+    expect(content).toContain(`See [options](#options).\n\n${FIXABLE_NOTICE}\n\n#### Options`);
+    expect(content).toContain(`\nDisallow b.\n\n${FIXABLE_NOTICE}\n\n## License\n`);
+  });
+
+  it('reports rules without a section', async () => {
+    const plugin = await createPlugin({ ...rules, 'no-c': {} }, { 'README.md': readme });
+
+    await expect(plugin.generate({ ruleDocs: 'README.md#{name}' })).rejects.toThrow(
+      '"no-c" has no docs: no heading for it in README.md',
+    );
+  });
+});
+
+describe('plugins with one rule', () => {
+  const config = { ruleDocs: 'README.md', ruleList: false } as const;
+
+  it('needs no list', async () => {
+    const plugin = await createPlugin(
+      { a: { meta: { fixable: true } } },
+      { 'README.md': '# foo\n\nDisallow a.\n\n## Install\n' },
+    );
+
+    await expect(plugin.generateFile('README.md', config)).resolves.toBe(
+      `# foo\n\nDisallow a.\n\n${FIXABLE_NOTICE}\n\n## Install\n`,
+    );
+  });
+
+  it('rejects shared docs for several rules', async () => {
+    const plugin = await createPlugin({ a: {}, b: {} });
+
+    await expect(plugin.generate(config)).rejects.toThrow(
+      'as the plugin has 2 rules. For sections of one file, use "README.md#{name}".',
+    );
+  });
+});
+
+describe('files', () => {
+  it('keeps CRLF line endings', async () => {
+    const plugin = await createPlugin(
+      { a: {} },
+      { 'README.md': `# foo\n\n${LIST_MARKERS}\n`.replaceAll('\n', '\r\n') },
+    );
+
+    await expect(plugin.generateFile('README.md')).resolves.not.toMatch(/[^\r]\n/);
+  });
+});
+
+describe('setup mistakes', () => {
+  it.each([
+    [
+      'a file without markers',
+      { ruleList: 'EMPTY.md' },
+      `set "ruleList" to false:\n\n${LIST_MARKERS}`,
+    ],
+    ['a missing list file', { ruleList: 'x.md' }, 'File not found: x.md'],
+    ['missing rule docs', { ruleDocs: 'docs/{name}.md' }, '"a" has no docs: docs/a.md not found'],
+    ['a missing plugin', { plugin: 'x.js' }, 'Build it first'],
+    ['something else than a plugin', { plugin: 'bad.js' }, 'must export a Stylelint plugin'],
+    ['an invalid option', { headingLevel: 7 }, '"headingLevel" must be an integer from 1 to 6'],
+    ['an unknown option', { headingLevels: 2 }, 'unknown option "headingLevels"'],
+  ])('explains %s', async (_name, config, message) => {
+    const plugin = await createPlugin(
+      { a: {} },
+      { 'EMPTY.md': '', 'bad.js': 'export default {};' },
+    );
+
+    await expect(plugin.generate(config as Config)).rejects.toThrow(message);
+  });
+});

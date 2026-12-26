@@ -1,0 +1,200 @@
+import path from 'node:path';
+
+import type { Config, ResolvedConfig } from './config.js';
+import { resolveConfig } from './config.js';
+import { DocsFiles } from './docs-files.js';
+import type { Rule } from './load-rules.js';
+import { loadRules } from './load-rules.js';
+import {
+  createBlock,
+  createEmptyBlock,
+  findBlock,
+  findIntro,
+  findSection,
+  hasBlock,
+  moveLinks,
+  relativeLink,
+  replaceRange,
+} from './markdown.js';
+import { createRuleList } from './rule-list.js';
+import type { DocumentedRule } from './rule-list.js';
+import { updateNotices } from './rule-notices.js';
+import { UserError } from './user-error.js';
+
+export interface Change {
+  /** Relative to the plugin's folder. */
+  path: string;
+  before: string;
+  after: string;
+}
+
+interface RuleDocs {
+  rule: Rule;
+  filePath: string;
+  /** The rule's section, or the whole file. */
+  docs: string;
+  anchor: string | undefined;
+}
+
+interface Context {
+  config: ResolvedConfig;
+  cwd: string;
+  files: DocsFiles;
+}
+
+const LIST_BLOCK = 'rules list';
+const SECTION_SUFFIX = '#{name}';
+
+async function readRuleDocs(
+  rules: ReadonlyArray<Rule>,
+  { config, cwd, files }: Context,
+): Promise<Array<RuleDocs>> {
+  const isSection = config.ruleDocs.endsWith(SECTION_SUFFIX);
+  const template = isSection ? config.ruleDocs.slice(0, -SECTION_SUFFIX.length) : config.ruleDocs;
+  if (rules.length > 1 && !config.ruleDocs.includes('{name}')) {
+    throw new UserError(
+      `"ruleDocs" must contain "{name}", as the plugin has ${rules.length} rules. For sections of one file, use "${config.ruleDocs}${SECTION_SUFFIX}".`,
+    );
+  }
+
+  const result: Array<RuleDocs> = [];
+  const problems: Array<string> = [];
+  for (const rule of rules) {
+    const file = template.replaceAll('{name}', rule.name);
+    const filePath = path.resolve(cwd, file);
+    // eslint-disable-next-line no-await-in-loop -- rules can share a file
+    const markdown = await files.read(filePath);
+    if (markdown === undefined) {
+      problems.push(`"${rule.name}" has no docs: ${file} not found`);
+      continue;
+    }
+    if (!isSection) {
+      result.push({ rule, filePath, docs: markdown, anchor: undefined });
+      continue;
+    }
+    const section = findSection(markdown, rule.name);
+    if (section) {
+      const docs = markdown.slice(section.start, section.end);
+      result.push({ rule, filePath, docs, anchor: section.anchor });
+    } else {
+      problems.push(`"${rule.name}" has no docs: no heading for it in ${file}`);
+    }
+  }
+  if (problems.length > 0) {
+    throw UserError.list('Fix the rule docs:', problems);
+  }
+  return result;
+}
+
+function describeRule({ docs, rule }: RuleDocs, config: ResolvedConfig): string | undefined {
+  const custom = config.description?.(rule, docs) ?? rule.description;
+  if (custom !== undefined) {
+    return custom;
+  }
+  const intro = findIntro(docs);
+  return intro && docs.slice(intro.start, intro.end);
+}
+
+function documentRules(
+  ruleDocs: ReadonlyArray<RuleDocs>,
+  config: ResolvedConfig,
+  listPath: string,
+): Array<DocumentedRule> {
+  const documented: Array<DocumentedRule> = [];
+  const problems: Array<string> = [];
+  for (const entry of ruleDocs) {
+    const { anchor, docs, filePath, rule } = entry;
+    const text = describeRule(entry, config)?.trim() ?? '';
+    const description = text.replaceAll(/\s*\n\s*/g, ' ');
+    if (text === '') {
+      problems.push(`"${rule.name}" has no description: start its docs with a paragraph`);
+    } else if (/\n\s*\n/.test(text)) {
+      problems.push(`"${rule.name}" has a description of several paragraphs`);
+    } else if (description.endsWith(':')) {
+      problems.push(`"${rule.name}" has an unfinished description, as it ends with ":"`);
+    } else {
+      documented.push({
+        ...rule,
+        description: moveLinks(description, { docs, from: filePath, to: listPath }),
+        link: relativeLink(listPath, filePath) + (anchor === undefined ? '' : `#${anchor}`),
+      });
+    }
+  }
+  if (problems.length > 0) {
+    throw UserError.list(
+      'Fix the rule docs, or set "description" in the config to read them differently:',
+      problems,
+    );
+  }
+  return documented;
+}
+
+async function updateRuleList(
+  ruleList: string,
+  ruleDocs: ReadonlyArray<RuleDocs>,
+  { config, cwd, files }: Context,
+): Promise<void> {
+  const listPath = path.resolve(cwd, ruleList);
+  const markdown = await files.read(listPath);
+  if (markdown === undefined) {
+    throw new UserError(`File not found: ${ruleList}`);
+  }
+  const block = findBlock(markdown, LIST_BLOCK);
+  if (!block) {
+    throw new UserError(
+      `Add these lines to ${ruleList}, where the rule list should go, or set "ruleList" to false:\n\n${createEmptyBlock(LIST_BLOCK)}`,
+    );
+  }
+  const list = createRuleList(documentRules(ruleDocs, config, listPath), config);
+  files.update(listPath, replaceRange(markdown, block, createBlock(LIST_BLOCK, list)));
+}
+
+async function updateRuleDocs(
+  { anchor, filePath, rule }: RuleDocs,
+  files: DocsFiles,
+): Promise<void> {
+  // Read again, as updating the list or another rule can have moved the section.
+  const markdown = (await files.read(filePath)) ?? '';
+  const range = (anchor === undefined ? undefined : findSection(markdown, rule.name)) ?? {
+    start: 0,
+    end: markdown.length,
+  };
+  const docs = markdown.slice(range.start, range.end);
+  files.update(filePath, replaceRange(markdown, range, updateNotices(docs, rule)));
+}
+
+/** Work out what the docs should be, and return the files to change without writing them. */
+export async function generate(userConfig: Config, cwd: string): Promise<Array<Change>> {
+  const config = resolveConfig(userConfig);
+  const files = new DocsFiles();
+  const rules = await loadRules(cwd, config.plugin);
+  const context: Context = { config, cwd, files };
+  const ruleDocs = await readRuleDocs(rules, context);
+
+  const { ruleList } = config;
+  if (ruleList !== false) {
+    await updateRuleList(ruleList, ruleDocs, context);
+  }
+  if (config.notices) {
+    for (const entry of ruleDocs) {
+      // eslint-disable-next-line no-await-in-loop -- rules can share a file
+      await updateRuleDocs(entry, files);
+    }
+  }
+
+  const changes: Array<Change> = [];
+  for (const [filePath, { eol, markdown, original }] of files.entries()) {
+    const isUnchanged = markdown.replaceAll('\n', eol) === original;
+    // Leave files without generated content to the project's own formatter.
+    if (isUnchanged && !hasBlock(markdown)) {
+      continue;
+    }
+    // eslint-disable-next-line no-await-in-loop -- keeps the order of the files
+    const processed = (await config.postprocess?.(markdown, filePath)) ?? markdown;
+    const after = processed.replaceAll(/\r?\n/g, eol);
+    if (after !== original) {
+      changes.push({ path: path.relative(cwd, filePath), before: original, after });
+    }
+  }
+  return changes;
+}

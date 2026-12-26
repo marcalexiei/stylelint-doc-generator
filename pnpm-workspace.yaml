@@ -1,0 +1,44 @@
+packages:
+  - 'packages/*'
+
+catalogs:
+  dev:
+    # typescript-eslint needs TypeScript 6, everything else uses `@typescript/native`
+    typescript-eslint: '8.77.0'
+    typescript: 'npm:@typescript/typescript6@6.0.2'
+
+    # build & test toolchain
+    '@typescript/native': 'npm:typescript@7.1.2'
+    tsdown: '0.23.7'
+    # keep `@vitest/coverage-v8` aligned with `vitest`
+    '@vitest/coverage-v8': '5.1.2'
+    vitest: '5.1.2'
+
+    # published-artifact checks
+    '@arethetypeswrong/cli': '0.18.5'
+
+    '@marcalexiei/prettier-config': '2.0.0'
+    prettier: '3.10.1'
+
+overrides:
+  # vitest declares an optional `@types/node` peer: without a version here the
+  # projects that don't depend on `@types/node` themselves resolve a second copy
+  '@types/node': '26.6.11'
+
+allowBuilds:
+  # postinstall places the platform binary; without it `pnpm exec` fails
+  lefthook: true
+  unrs-resolver: true
+
+trustPolicy: no-downgrade
+minimumReleaseAge: 1440
+
+dedupePeers: true
+dedupePeerDependents: true
+minimumReleaseAgeExclude:
+  - '@marcalexiei/*'
+
+autoDedupe: true
+
+lockfile:
+  includeResolutionSettings: true

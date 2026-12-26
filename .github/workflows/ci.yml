@@ -1,0 +1,166 @@
+name: CI
+
+concurrency:
+  # head_ref is empty on push, so each commit on main gets its own group and is never cancelled
+  group: '${{ github.workflow }}-${{ github.head_ref || github.sha }}'
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: Test on Node ${{ matrix.node }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    permissions:
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        node:
+          - 20
+          - 22
+          - 24
+          - 26
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Dependencies
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Run test
+        run: pnpm run test
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Dependencies
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        with:
+          save-cache: false # shares its cache key with Code checks
+
+      # Thresholds live in `vitest.config.ts` and are pinned just below the
+      # measured baseline, so this job fails only on a regression. The `text`
+      # reporter prints the uncovered lines of every file in the log above.
+      - name: Run test with coverage
+        run: pnpm run test:coverage
+
+  plugins:
+    name: Published plugins
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Dependencies
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        with:
+          save-cache: false # shares its cache key with Code checks
+
+      - name: Generate the docs of published plugins
+        run: pnpm run test:plugins
+
+  code-checks:
+    name: Code checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Dependencies
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Format check
+        run: pnpm run format:check
+
+      - name: Lint (changesets)
+        run: pnpm run lint:changesets
+
+      - name: Lint
+        run: pnpm run lint
+
+      # attw over a `pnpm pack` tarball.
+      # Runs after Build because it inspects `dist`, not `src`.
+      - name: Lint published artifacts
+        run: pnpm run lint:publish
+
+  github-actions-audit:
+    name: GitHub Actions audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # required to check out the repository
+    steps:
+      - name: Audit GitHub Actions
+        uses: marcalexiei/github-actions/audit-github-actions@f19f1e45598d20d762f7b3f1d2df341989616897 # v5.2.0
+
+  ci-ok:
+    name: CI OK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    if: ${{ always() }}
+    needs:
+      - test
+      - coverage
+      - plugins
+      - code-checks
+      - github-actions-audit
+    permissions:
+      actions: read # required to list the run's jobs
+      contents: read # required to read the workflow file
+    steps:
+      - name: Check needed jobs
+        uses: marcalexiei/github-actions/check-needs@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        with:
+          needs: ${{ toJSON(needs) }}
