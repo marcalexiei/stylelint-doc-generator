@@ -47,20 +47,23 @@ describe('formatter', () => {
     await expect(plugin.generateFile('README.md')).resolves.toMatch(COMPACT);
   });
 
-  it('skips Biome, which has no support for Markdown', async () => {
-    const plugin = await createPlugin({ a: {} }, { 'biome.json': '{}' });
+  it('leaves files alone if Prettier is installed but not set up', async () => {
+    const plugin = await createPlugin({ a: {} }, PRETTIER);
 
     await expect(plugin.generateFile('README.md')).resolves.toMatch(COMPACT);
   });
 
-  it.each([
-    ['uses the one at the root of a monorepo', '.git/HEAD', ALIGNED],
-    ['stops at the root of the repository', 'packages/foo/.git/HEAD', COMPACT],
-  ])('%s', async (_name, gitFile, expected) => {
-    const root = await createPlugin(
-      {},
-      { ...PRETTIER, [gitFile]: '', 'package.json': '{ "prettier": {} }' },
+  it('needs Prettier only when asked for it', async () => {
+    const plugin = await createPlugin({ a: {} }, { '.prettierrc': '{}' });
+
+    await expect(plugin.generateFile('README.md')).resolves.toMatch(COMPACT);
+    await expect(plugin.generate({ formatter: 'prettier' })).rejects.toThrow(
+      '`formatter` is "prettier", but Prettier isn\'t installed',
     );
+  });
+
+  it('uses the one at the root of a monorepo', async () => {
+    const root = await createPlugin({}, { ...PRETTIER, 'package.json': '{ "prettier": {} }' });
     const plugin = await createPlugin({ a: {} });
     const cwd = path.join(root.cwd, 'packages/foo');
     await mkdir(cwd, { recursive: true });
@@ -71,7 +74,7 @@ describe('formatter', () => {
     );
 
     const changes = await generate({}, cwd);
-    expect(changes[0]?.after).toMatch(expected);
+    expect(changes[0]?.after).toMatch(ALIGNED);
   });
 
   it('formats after `postprocess`', async () => {
@@ -88,6 +91,6 @@ describe('formatter', () => {
       { ...PRETTIER, '.prettierrc': '{ "parser": "x" }' },
     );
 
-    await expect(plugin.generate()).rejects.toThrow(/^prettier can't format .+README\.md: /);
+    await expect(plugin.generate()).rejects.toThrow(/^Prettier can't format .+README\.md: /);
   });
 });

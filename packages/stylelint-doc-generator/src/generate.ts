@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Config, ResolvedConfig } from './config.js';
 import { resolveConfig } from './config.js';
 import { DocsFiles } from './docs-files.js';
-import { findFormatter, formatFile } from './formatter.js';
+import { formatFile } from './formatter.js';
 import type { Rule } from './load-rules.js';
 import { loadRules } from './load-rules.js';
 import {
@@ -209,7 +209,6 @@ export async function generate(userConfig: Config, cwd: string): Promise<Array<C
     }
   }
 
-  const formatter = await findFormatter(cwd, config.formatter);
   const changes: Array<Change> = [];
   for (const [filePath, { eol, markdown, original, source }] of files.entries()) {
     // Leave files without generated content to the project's own formatter.
@@ -219,7 +218,7 @@ export async function generate(userConfig: Config, cwd: string): Promise<Array<C
     // oxlint-disable-next-line no-await-in-loop -- keeps the order of the files
     const processed = await postprocess(markdown, filePath, config);
     // oxlint-disable-next-line no-await-in-loop -- keeps the order of the files
-    const formatted = formatter ? await formatFile(processed, filePath, formatter) : processed;
+    const formatted = await formatFile(processed, filePath, { cwd, formatter: config.formatter });
     const result = formatted.replaceAll('\r\n', '\n');
     if (result !== source) {
       const after = result.replaceAll('\n', eol);

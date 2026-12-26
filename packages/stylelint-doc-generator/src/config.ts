@@ -60,10 +60,11 @@ export interface Config {
    */
   description?: (rule: Rule, docs: string) => string | undefined;
   /**
-   * What to format generated files with: the project's own formatter, a given one, or nothing.
+   * `'auto'` formats generated files with Prettier if the project has a config for it,
+   * and `'prettier'` does without one too. Use `postprocess` for any other formatter.
    * @default 'auto'
    */
-  formatter?: 'auto' | 'prettier' | 'oxfmt' | 'dprint' | 'deno' | false;
+  formatter?: 'auto' | 'prettier' | false;
   /** Change generated files before they are formatted, and then written or checked. */
   postprocess?: (content: string, filePath: string) => string | Promise<string>;
 }
@@ -90,15 +91,6 @@ const DEFAULTS: Defaults = {
   notices: true,
   formatter: 'auto',
 };
-
-const FORMATTERS: ReadonlySet<unknown> = new Set([
-  'auto',
-  'prettier',
-  'oxfmt',
-  'dprint',
-  'deno',
-  false,
-]);
 
 type Validator = [isValid: (value: unknown) => boolean, expected: string];
 
@@ -141,8 +133,8 @@ const VALIDATORS: Record<keyof Config, Validator> = {
   ],
   notices: [(value): boolean => typeof value === 'boolean', 'a boolean'],
   formatter: [
-    (value): boolean => FORMATTERS.has(value),
-    '"auto", "prettier", "oxfmt", "dprint", "deno" or false',
+    (value): boolean => value === 'auto' || value === 'prettier' || value === false,
+    '"auto", "prettier" or false',
   ],
   description: [isFunction, 'a function'],
   postprocess: [isFunction, 'a function'],
