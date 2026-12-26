@@ -1,11 +1,12 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { createTwoFilesPatch } from 'diff';
 
 import { loadConfig } from './config.js';
-import { generate } from './generate.js';
+import { generate, initRuleDocs } from './generate.js';
+import type { Change } from './generate.js';
 import { UserError } from './user-error.js';
 
 const HELP = `Usage: stylelint-doc-generator [options]
@@ -13,15 +14,17 @@ const HELP = `Usage: stylelint-doc-generator [options]
 Generate the rule docs of the Stylelint plugin in the current folder.
 
 Options:
-  --check          Report docs that are out of date, without changing them
-  --config <path>  Config file (default: stylelint-doc-generator.config.{js,mjs,ts,mts})
-  -h, --help       Show this help
-  -v, --version    Show the version`;
+  --check           Report docs that are out of date, without changing them
+  --config <path>   Config file (default: stylelint-doc-generator.config.{js,mjs,ts,mts})
+  --init-rule-docs  Create the docs of rules that have none
+  -h, --help        Show this help
+  -v, --version     Show the version`;
 
 interface Options {
   check?: boolean;
   config?: string;
   help?: boolean;
+  'init-rule-docs'?: boolean;
   version?: boolean;
 }
 
@@ -33,6 +36,7 @@ function parseOptions(args: Array<string>): Options {
         check: { type: 'boolean' },
         config: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
+        'init-rule-docs': { type: 'boolean' },
         version: { type: 'boolean', short: 'v' },
       },
     }).values;
@@ -54,6 +58,19 @@ const printError = (message: string): void => {
   process.stderr.write(`${message}\n`);
 };
 
+async function createFiles(files: ReadonlyArray<Change>, cwd: string): Promise<void> {
+  await Promise.all(
+    files.map(async ({ after, path: file }) => {
+      const filePath = path.join(cwd, file);
+      await mkdir(path.dirname(filePath), { recursive: true });
+      await writeFile(filePath, after, { flag: 'wx' });
+    }),
+  );
+  for (const { path: file } of files) {
+    print(`Created ${file}`);
+  }
+}
+
 async function runCommand(args: Array<string>, cwd: string): Promise<number> {
   const options = parseOptions(args);
   if (options.help) {
@@ -65,7 +82,16 @@ async function runCommand(args: Array<string>, cwd: string): Promise<number> {
     return 0;
   }
 
-  const changes = await generate(await loadConfig(cwd, options.config), cwd);
+  if (options.check && options['init-rule-docs']) {
+    throw new UserError('Use either --check or --init-rule-docs');
+  }
+
+  const config = await loadConfig(cwd, options.config);
+  if (options['init-rule-docs']) {
+    // Written first, as a new file can still need a description.
+    await createFiles(await initRuleDocs(config, cwd), cwd);
+  }
+  const changes = await generate(config, cwd);
   if (changes.length === 0) {
     print('Rule docs are up to date.');
     return 0;
