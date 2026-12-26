@@ -16,7 +16,17 @@
 
 Generate the rule docs of a [Stylelint](https://stylelint.io) plugin, and check in CI that they're up to date.
 
-It writes the rule list in your `README.md`, and a notice in the docs of each autofixable or deprecated rule.
+It reads your plugin's rules and writes:
+
+- the rule list in your `README.md`, as a table or a list
+- a notice in the docs of each autofixable or deprecated rule
+
+For example:
+
+| Rule                                      | Description                           | ✅  | 🔧  |
+| :---------------------------------------- | :------------------------------------ | :-: | :-: |
+| [`at-else-empty-line-before`](#rule-list) | Require an empty line before `@else`. |     | 🔧  |
+| [`at-if-no-null`](#rule-list)             | Disallow `null` in `@if` statements.  | ✅  |     |
 
 ## Usage
 
@@ -37,9 +47,42 @@ Then run it from your plugin's folder, after the build if there is one:
 npx stylelint-doc-generator
 ```
 
-In CI, add `--check`: it changes nothing, and fails with a diff if the docs are out of date.
+| Option            | Description                                                      |
+| :---------------- | :--------------------------------------------------------------- |
+| `--check`         | Change nothing, and fail with a diff if the docs are out of date |
+| `--config <path>` | Use another [config file](#config)                               |
 
-Descriptions come from `meta.docs.description`, or else from the first paragraph of the rule's docs.
+To keep the docs up to date, add the check to the scripts you run in CI:
+
+```json
+{
+  "scripts": {
+    "docs": "stylelint-doc-generator",
+    "lint:docs": "stylelint-doc-generator --check"
+  }
+}
+```
+
+The exit code is 1 if `--check` finds a difference, and 2 if something is wrong, such as a rule without docs.
+
+## What it generates
+
+### Rule list
+
+| Content                 | Where it comes from                                                |
+| :---------------------- | :----------------------------------------------------------------- |
+| Rules                   | Your plugin's default export                                       |
+| Description             | `meta.docs.description`, or the first paragraph of the rule's docs |
+| Autofixable, deprecated | `meta.fixable` and `meta.deprecated`                               |
+| Presets                 | The configs in [`presets`](#config)                                |
+
+`meta.docs` is not part of Stylelint: add it only if you want the description next to the rule.
+
+### Rule notices
+
+They go after the first paragraph of the rule's docs. You can move them, with the comments around them, and they will stay there.
+
+If the docs already mention the `fix` option, or that the rule is deprecated in a blockquote, that notice is left out.
 
 ## Config
 
@@ -60,19 +103,58 @@ export default defineConfig({
 });
 ```
 
-| Option         | Default                        | Description                                                                                           |
-| :------------- | :----------------------------- | :---------------------------------------------------------------------------------------------------- |
-| `plugin`       | entry point in `package.json`  | Path to the plugin                                                                                    |
-| `ruleList`     | `'README.md'`                  | File with the rule list, `false` for none                                                             |
-| `ruleDocs`     | `'src/rules/{name}/README.md'` | Docs of each rule: a file, or a section as in `'README.md#{name}'`                                    |
-| `format`       | `'table'`                      | `'table'` or `'list'`                                                                                 |
-| `groups`       | none                           | Headings to put the rules under; the most specific pattern wins                                       |
-| `headingLevel` | `3`                            | Level of the group headings                                                                           |
-| `presets`      | none                           | Stylelint configs to mark rules with                                                                  |
-| `notices`      | `true`                         | Whether to add notices to the rule docs                                                               |
-| `description`  | none                           | `(rule, docs) => string`, to get descriptions from elsewhere                                          |
-| `formatter`    | `'auto'`                       | `'auto'` for your project's Prettier or Oxfmt if it has a config, `'prettier'`, `'oxfmt'`, or `false` |
-| `postprocess`  | none                           | `(content, filePath) => string`, to change files before they're formatted; it can be async            |
+| Option                      | Default                        | Description                                                                                |
+| :-------------------------- | :----------------------------- | :----------------------------------------------------------------------------------------- |
+| `plugin`                    | entry point in `package.json`  | Path to the plugin                                                                         |
+| `ruleList`                  | `'README.md'`                  | File with the rule list, `false` for none                                                  |
+| [`ruleDocs`](#ruledocs)     | `'src/rules/{name}/README.md'` | Where the rules are documented                                                             |
+| `format`                    | `'table'`                      | `'table'` or `'list'`                                                                      |
+| [`groups`](#groups)         | none                           | Headings to put the rules under                                                            |
+| `headingLevel`              | `3`                            | Level of the group headings                                                                |
+| `presets`                   | none                           | Stylelint configs to mark rules with                                                       |
+| `notices`                   | `true`                         | Whether to add notices to the rule docs                                                    |
+| `description`               | none                           | `(rule, docs) => string`, to get descriptions from elsewhere                               |
+| [`formatter`](#formatter)   | `'auto'`                       | `'auto'`, `'prettier'`, `'oxfmt'` or `false`                                               |
+| [`postprocess`](#formatter) | none                           | `(content, filePath) => string`, to change files before they're formatted; it can be async |
+
+### `ruleDocs`
+
+`{name}` is the rule's name without the plugin's namespace.
+
+| Docs                        | Value                    |
+| :-------------------------- | :----------------------- |
+| A file per rule             | `'docs/rules/{name}.md'` |
+| A section per rule          | `'README.md#{name}'`     |
+| A plugin with a single rule | `'README.md'`            |
+
+If a single rule is documented in the file that would hold the rule list, set `ruleList` to `false`.
+
+### `groups`
+
+`*` matches anything. If several patterns match a rule, the most specific one wins, so `declaration-block-*` wins over `declaration-*`.
+
+Every rule needs a group, and every pattern has to match a rule. This way, a new rule can't be left out by mistake.
+
+### `formatter`
+
+With `'auto'`, generated files are formatted with your project's own Prettier or Oxfmt, if it's installed and has a config file. Files that it ignores are left alone. Name one to use it without a config file.
+
+For any other formatter, use `postprocess`:
+
+```js
+import { defineConfig } from 'stylelint-doc-generator';
+
+import { formatMarkdown } from './scripts/format-markdown.js';
+
+export default defineConfig({
+  formatter: false,
+  postprocess: (content, filePath) => formatMarkdown(content, filePath),
+});
+```
+
+## Requirements
+
+Node.js 20.19, 22.12, or 24 and later.
 
 ## Credits
 

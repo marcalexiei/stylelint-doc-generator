@@ -46,6 +46,6 @@ Every change that users can notice needs a `.changeset/<adjective-noun-verb>.md`
 
 ## Code style
 
-- Keep the README short: one row per option, with details in the types in `config.ts`.
+- Keep the README concise: an option gets its own section only if its row in the table can't explain it.
 - Comments say why, in one line where possible. Prefer no comment to one that restates the code.
 - Coverage thresholds in `vitest.config.ts` only go up.
