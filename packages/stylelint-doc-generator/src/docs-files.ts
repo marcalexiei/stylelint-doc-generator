@@ -1,10 +1,15 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 
+import { findUnclosedMarker } from './markdown.js';
+import { UserError } from './user-error.js';
+
 interface DocsFile {
   original: string;
   eol: string;
-  /** With `\n` line endings. */
+  /** The original with `\n` line endings. */
+  source: string;
+  /** The changed source. */
   markdown: string;
 }
 
@@ -22,13 +27,18 @@ export class DocsFiles {
       return undefined;
     }
     const original = await readFile(filePath, 'utf8');
-    const markdown = original.replaceAll('\r\n', '\n');
+    const source = original.replaceAll('\r\n', '\n');
+    const unclosed = findUnclosedMarker(source);
+    if (unclosed !== undefined) {
+      throw new UserError(`Add the end marker of "${unclosed}" to ${filePath}`);
+    }
     this.#files.set(filePath, {
       original,
       eol: original.includes('\r\n') ? '\r\n' : '\n',
-      markdown,
+      source,
+      markdown: source,
     });
-    return markdown;
+    return source;
   }
 
   /** Change a file that was read before. */

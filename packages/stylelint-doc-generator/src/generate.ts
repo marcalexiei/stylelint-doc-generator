@@ -10,7 +10,7 @@ import {
   createEmptyBlock,
   findBlock,
   findIntro,
-  findSection,
+  findSections,
   hasBlock,
   moveLinks,
   relativeLink,
@@ -72,12 +72,16 @@ async function readRuleDocs(
       result.push({ rule, filePath, docs: markdown, anchor: undefined });
       continue;
     }
-    const section = findSection(markdown, rule.name);
-    if (section) {
-      const docs = markdown.slice(section.start, section.end);
-      result.push({ rule, filePath, docs, anchor: section.anchor });
+    const sections = findSections(markdown, rule);
+    if (sections.length === 1) {
+      const [{ anchor, end, start }] = sections;
+      result.push({ rule, filePath, docs: markdown.slice(start, end), anchor });
     } else {
-      problems.push(`"${rule.name}" has no docs: no heading for it in ${file}`);
+      problems.push(
+        sections.length === 0
+          ? `"${rule.name}" has no docs: no heading for it in ${file}`
+          : `"${rule.name}" has several headings in ${file}: keep one, or add the namespace to it`,
+      );
     }
   }
   if (problems.length > 0) {
@@ -104,9 +108,12 @@ function documentRules(
   const problems: Array<string> = [];
   for (const entry of ruleDocs) {
     const { anchor, docs, filePath, rule } = entry;
-    const text = describeRule(entry, config)?.trim() ?? '';
+    const found: unknown = describeRule(entry, config);
+    const text = typeof found === 'string' ? found.trim() : '';
     const description = text.replaceAll(/\s+/g, ' ');
-    if (text === '') {
+    if (found !== undefined && typeof found !== 'string') {
+      problems.push(`"${rule.name}" has a description that isn't a string`);
+    } else if (text === '') {
       problems.push(`"${rule.name}" has no description: start its docs with a paragraph`);
     } else if (/\n\s*\n/.test(text)) {
       problems.push(`"${rule.name}" has a description of several paragraphs`);
@@ -135,6 +142,11 @@ async function updateRuleList(
   { config, cwd, files }: Context,
 ): Promise<void> {
   const listPath = path.resolve(cwd, ruleList);
+  if (ruleDocs.some(({ anchor, filePath }) => anchor === undefined && filePath === listPath)) {
+    throw new UserError(
+      `${ruleList} is both the "ruleList" and the "ruleDocs": set "ruleList" to false, or "ruleDocs" to "${ruleList}${SECTION_SUFFIX}"`,
+    );
+  }
   const markdown = await files.read(listPath);
   if (markdown === undefined) {
     throw new UserError(`File not found: ${ruleList}`);
@@ -155,12 +167,26 @@ async function updateRuleDocs(
 ): Promise<void> {
   // Read again, as updating the list or another rule can have moved the section.
   const markdown = (await files.read(filePath)) ?? '';
-  const range = (anchor === undefined ? undefined : findSection(markdown, rule.name)) ?? {
+  const range = (anchor === undefined ? undefined : findSections(markdown, rule).at(0)) ?? {
     start: 0,
     end: markdown.length,
   };
   const docs = markdown.slice(range.start, range.end);
   files.update(filePath, replaceRange(markdown, range, updateNotices(docs, rule)));
+}
+
+async function postprocess(
+  markdown: string,
+  filePath: string,
+  config: ResolvedConfig,
+): Promise<string> {
+  const result: unknown = config.postprocess
+    ? await config.postprocess(markdown, filePath)
+    : markdown;
+  if (typeof result !== 'string') {
+    throw new UserError('"postprocess" must return a string');
+  }
+  return result;
 }
 
 /** Work out what the docs should be, and return the files to change without writing them. */
@@ -183,16 +209,16 @@ export async function generate(userConfig: Config, cwd: string): Promise<Array<C
   }
 
   const changes: Array<Change> = [];
-  for (const [filePath, { eol, markdown, original }] of files.entries()) {
-    const isUnchanged = markdown.replaceAll('\n', eol) === original;
+  for (const [filePath, { eol, markdown, original, source }] of files.entries()) {
     // Leave files without generated content to the project's own formatter.
-    if (isUnchanged && !hasBlock(markdown)) {
+    if (markdown === source && !hasBlock(markdown)) {
       continue;
     }
     // oxlint-disable-next-line no-await-in-loop -- keeps the order of the files
-    const processed = (await config.postprocess?.(markdown, filePath)) ?? markdown;
-    const after = processed.replaceAll(/\r?\n/g, eol);
-    if (after !== original) {
+    const processed = await postprocess(markdown, filePath, config);
+    const result = processed.replaceAll('\r\n', '\n');
+    if (result !== source) {
+      const after = result.replaceAll('\n', eol);
       changes.push({ path: path.relative(cwd, filePath), before: original, after });
     }
   }

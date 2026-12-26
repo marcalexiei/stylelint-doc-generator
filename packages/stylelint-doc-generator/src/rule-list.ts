@@ -90,7 +90,8 @@ const createMarks = (presets: ReadonlyArray<ConfigPreset>): Array<Mark> => [
 function toListItem(rule: DocumentedRule, marks: ReadonlyArray<Mark>): string {
   const titles = marks.filter((mark) => mark.applies(rule)).map(({ title }) => title);
   const suffix = titles.length > 0 ? ` (${titles.join(', ')})` : '';
-  return `- [\`${rule.name}\`](${rule.link}): ${rule.description.replace(/\.$/, '')}${suffix}.`;
+  const text = rule.description.replace(/\.$/, '') + suffix;
+  return `- [\`${rule.name}\`](${rule.link}): ${text}${/[!?]$/.test(text) ? '' : '.'}`;
 }
 
 const isMark = (column: number): boolean => column > 1;

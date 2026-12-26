@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -58,6 +59,23 @@ function resolveExports(target: unknown): string | undefined {
   return undefined;
 }
 
+async function readPackage(packagePath: string): Promise<PackageJson> {
+  try {
+    return JSON.parse(await readFile(packagePath, 'utf8')) as PackageJson;
+  } catch (error) {
+    throw new UserError(`Invalid package.json: ${String(error)}`);
+  }
+}
+
+/** Resolve `main`, which can leave out the extension or name a folder. */
+function resolveMain(packagePath: string, main: string): string {
+  try {
+    return createRequire(packagePath).resolve(path.resolve(path.dirname(packagePath), main));
+  } catch {
+    return main;
+  }
+}
+
 async function findEntryPoint(cwd: string): Promise<string> {
   const packagePath = path.join(cwd, 'package.json');
   if (!existsSync(packagePath)) {
@@ -65,8 +83,17 @@ async function findEntryPoint(cwd: string): Promise<string> {
       `No package.json in ${cwd}. Run from the plugin's folder, or set "plugin" in the config.`,
     );
   }
-  const { exports, main } = JSON.parse(await readFile(packagePath, 'utf8')) as PackageJson;
-  return resolveExports(exports) ?? main ?? 'index.js';
+  const { exports, main = 'index.js' } = await readPackage(packagePath);
+  if (exports === undefined) {
+    return resolveMain(packagePath, main);
+  }
+  const entryPoint = resolveExports(exports);
+  if (entryPoint === undefined) {
+    throw new UserError(
+      'The "exports" in package.json have no entry point to import. Set "plugin" in the config.',
+    );
+  }
+  return entryPoint;
 }
 
 const isRule = (value: unknown): value is RuleEntry['rule'] =>
@@ -117,6 +144,14 @@ export async function loadRules(cwd: string, pluginPath?: string): Promise<Array
     const name = ruleName.slice(ruleName.lastIndexOf('/') + 1);
     const known = rules.get(name);
     if (known) {
+      if (
+        known.fixable !== Boolean(meta.fixable) ||
+        known.deprecated !== Boolean(meta.deprecated)
+      ) {
+        throw new UserError(
+          `"${known.fullNames[0]}" and "${ruleName}" share a name, but not their "fixable" and "deprecated"`,
+        );
+      }
       known.fullNames.push(ruleName);
       continue;
     }

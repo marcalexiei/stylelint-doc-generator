@@ -7,7 +7,7 @@ const DEPRECATED_NOTICE = '> [!WARNING]\n> This rule is deprecated.';
 const FIXABLE_NOTICE =
   'The [`fix` option](https://stylelint.io/user-guide/options#fix) can automatically fix problems reported by this rule.';
 
-const MENTIONS_FIX = /`(?:--)?fix`\]? option/;
+const MENTIONS_FIX = /(?<![\w-])--fix\b|`fix`\]? option/;
 
 /** Remove a block, and the blank lines it leaves. */
 function removeBlock(docs: string, { start, end }: { start: number; end: number }): string {

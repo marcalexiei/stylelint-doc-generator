@@ -93,6 +93,7 @@ export async function run(args: Array<string>, cwd: string): Promise<number> {
       printError(error.message);
       return 2;
     }
-    throw error;
+    printError(error instanceof Error ? String(error.stack) : String(error));
+    return 2;
   }
 }

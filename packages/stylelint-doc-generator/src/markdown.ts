@@ -1,5 +1,7 @@
 import path from 'node:path';
 
+import type { Rule } from './load-rules.js';
+
 export interface Range {
   start: number;
   end: number;
@@ -10,11 +12,14 @@ interface Heading extends Range {
   text: string;
 }
 
+// An unclosed fence runs to the end, unless it is indented enough to be plain text.
 const FENCED_CODE =
-  /^ {0,3}(?<fence>`{3,}|~{3,})[^\n]*\n(?:[^]*?^ {0,3}\k<fence>[`~]*[ \t]*$|[^]*)/gm;
+  /^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?<fence>`{3,}(?!.*`)|~{3,}).*\n(?:[^]*?^[ \t]*\k<fence>[`~]*[ \t]*$|(?<=^ {0,3}\k<fence>.*\n)[^]*)/gm;
+const FRONT_MATTER = /^---\n[^]*?\n---[ \t]*(?:\n|$)/;
 const GENERATED_BLOCK =
-  /<!-- begin auto-generated (?<block>[\w ]+) -->[^]*?<!-- end auto-generated \k<block> -->/g;
+  /^[ \t]*<!-- begin auto-generated (?<block>[\w ]+) -->[ \t]*$[^]*?^[ \t]*<!-- end auto-generated \k<block> -->[ \t]*$/gm;
 const HEADING = /^(?<marks>#{1,6})[ \t]+(?<text>.+?)[ \t]*#*[ \t]*$/gm;
+const SETEXT_HEADING = /^(?<text>(?![-*+>|#<])\S.*)\n {0,3}(?<underline>=+|-{2,})[ \t]*$/gm;
 const LINK = /\[(?<label>[^[\]]*)\]\([^)]*\)/g;
 
 const beginMarker = (name: string): string => `<!-- begin auto-generated ${name} -->`;
@@ -28,34 +33,60 @@ export const createEmptyBlock = (name: string): string =>
 
 /** Blank out matches, so that positions stay the same. */
 const mask = (markdown: string, pattern: RegExp): string =>
-  markdown.replaceAll(pattern, (match) => match.replaceAll(/[^\n]/g, ' '));
+  markdown.replace(pattern, (match) => match.replaceAll(/[^\n]/g, ' '));
+
+/** Find a marker on a line of its own, as text can mention it too. */
+function findMarker(markdown: string, marker: string, from = 0): number {
+  const match = new RegExp(`^[ \\t]*${marker}[ \\t]*$`, 'gm');
+  match.lastIndex = from;
+  const found = match.exec(markdown);
+  return found ? found.index + found[0].indexOf(marker) : -1;
+}
 
 export function findBlock(markdown: string, name: string): Range | undefined {
   const searchable = mask(markdown, FENCED_CODE);
-  const start = searchable.indexOf(beginMarker(name));
-  const end = searchable.indexOf(endMarker(name), start);
-  return start === -1 || end === -1 ? undefined : { start, end: end + endMarker(name).length };
+  const start = findMarker(searchable, beginMarker(name));
+  const end = start === -1 ? -1 : findMarker(searchable, endMarker(name), start);
+  return end === -1 ? undefined : { start, end: end + endMarker(name).length };
 }
 
+const BEGIN_MARKER = /^[ \t]*<!-- begin auto-generated [\w ]+ -->[ \t]*$/m;
+
 export const hasBlock = (markdown: string): boolean =>
-  mask(markdown, FENCED_CODE).includes('<!-- begin auto-generated ');
+  BEGIN_MARKER.test(mask(markdown, FENCED_CODE));
+
+/** Find a begin marker without its end marker. */
+export const findUnclosedMarker = (markdown: string): string | undefined =>
+  BEGIN_MARKER.exec(mask(mask(markdown, FENCED_CODE), GENERATED_BLOCK))?.[0].trim();
 
 export const replaceRange = (markdown: string, range: Range, replacement: string): string =>
   markdown.slice(0, range.start) + replacement + markdown.slice(range.end);
 
+const toHeading = (match: RegExpExecArray, level: number, text: string): Heading => ({
+  level,
+  text,
+  start: match.index,
+  end: match.index + match[0].length,
+});
+
 function findHeadings(markdown: string): Array<Heading> {
-  const searchable = mask(mask(markdown, FENCED_CODE), GENERATED_BLOCK);
-  return [...searchable.matchAll(HEADING)].map((match) => ({
-    level: match[1].length,
-    text: match[2],
-    start: match.index,
-    end: match.index + match[0].length,
-  }));
+  const searchable = mask(mask(mask(markdown, FRONT_MATTER), FENCED_CODE), GENERATED_BLOCK);
+  return [
+    ...[...searchable.matchAll(HEADING)].map((match) =>
+      toHeading(match, match[1].length, match[2]),
+    ),
+    ...[...searchable.matchAll(SETEXT_HEADING)].map((match) =>
+      toHeading(match, match[2].startsWith('=') ? 1 : 2, match[1]),
+    ),
+  ].toSorted((left, right) => left.start - right.start);
 }
+
+const toPlainText = (heading: string): string =>
+  heading.replaceAll(LINK, '$<label>').replaceAll('`', '').trim();
 
 /** Read a rule name from a heading such as `foo/no-bar`, `` `no-bar` `` or `No Bar`. */
 function toRuleName(heading: string): string {
-  const text = heading.replaceAll(LINK, '$<label>').replaceAll('`', '').trim();
+  const text = toPlainText(heading);
   return text
     .slice(text.lastIndexOf('/') + 1)
     .toLowerCase()
@@ -72,19 +103,39 @@ const toAnchor = (heading: string): string =>
     .replaceAll(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
     .replaceAll(' ', '-');
 
-/** Find the section of a rule: its heading and everything below it. */
-export function findSection(
+export interface Section extends Range {
+  anchor: string;
+}
+
+/**
+ * Find the sections a rule could be documented in: a heading and everything below it.
+ * Headings with the exact name win over ones with its words, such as "Options" for `options`.
+ */
+export function findSections(
   markdown: string,
-  ruleName: string,
-): (Range & { anchor: string }) | undefined {
+  { fullNames, name }: Pick<Rule, 'fullNames' | 'name'>,
+): Array<Section> {
   const headings = findHeadings(markdown);
-  const index = headings.findIndex(({ text }) => toRuleName(text) === ruleName);
-  if (index === -1) {
-    return undefined;
-  }
-  const { level, start, text } = headings[index];
-  const next = headings.slice(index + 1).find((heading) => heading.level <= level);
-  return { start, end: next?.start ?? markdown.length, anchor: toAnchor(text) };
+  const matchers = [
+    (text: string): boolean => fullNames.includes(toPlainText(text)),
+    (text: string): boolean => toPlainText(text) === name,
+    (text: string): boolean => toRuleName(text) === name,
+  ];
+  const matches = matchers
+    .map((matcher) => headings.filter(({ text }) => matcher(text)))
+    .find((found) => found.length > 0);
+
+  return (matches ?? []).map((heading) => {
+    const index = headings.indexOf(heading);
+    const next = headings.slice(index + 1).find(({ level }) => level <= heading.level);
+    const anchor = toAnchor(heading.text);
+    const repeated = headings.slice(0, index).filter(({ text }) => toAnchor(text) === anchor);
+    return {
+      start: heading.start,
+      end: next?.start ?? markdown.length,
+      anchor: repeated.length === 0 ? anchor : `${anchor}-${repeated.length}`,
+    };
+  });
 }
 
 const isBadges = (paragraph: string): boolean =>
@@ -94,32 +145,64 @@ const isBadges = (paragraph: string): boolean =>
     .replaceAll(/\[\s*\](?:\([^)]*\)|\[[^\]]*\])/g, '')
     .trim() === '';
 
-/** Find the end of the first heading, or the start of the text without one. */
-export const findTitleEnd = (docs: string): number => findHeadings(docs).at(0)?.end ?? 0;
+const HTML_BLOCK =
+  /^<\/?(?:center|details|div|h[1-6]|header|hr|ol|p|picture|section|summary|table|ul)\b/i;
+const HTML_TAG = /<\/?[a-z][a-z\d-]*(?:\s[^>]*)?\/?>/gi;
 
-/** Find the first paragraph below the title, past comments, badges and quotes. */
-export function findIntro(docs: string): Range | undefined {
-  let start = findTitleEnd(docs);
+const isHtml = (paragraph: string): boolean =>
+  HTML_BLOCK.test(paragraph) ||
+  (paragraph.startsWith('<') && paragraph.replaceAll(HTML_TAG, '').trim() === '');
+
+const isDefinitions = (paragraph: string): boolean =>
+  paragraph.split('\n').every((line) => /^ {0,3}\[[^\]]+\]:/.test(line));
+
+const SKIPPED =
+  /^(?:\s+|<!-- begin auto-generated (?<block>[\w ]+) -->[^]*?<!-- end auto-generated \k<block> -->|<!--[^]*?-->)/;
+
+const getParagraph = (text: string): string => text.split(/\n[ \t]*(?:\n|$)/, 1)[0];
+
+/** Get past comments, badges, quotes, HTML and link definitions. */
+function skipAsides(docs: string, from: number): number {
+  let start = from;
   while (start < docs.length) {
     const rest = docs.slice(start);
-    const skipped =
-      /^(?:\s+|<!-- begin auto-generated (?<block>[\w ]+) -->[^]*?<!-- end auto-generated \k<block> -->|<!--[^]*?-->)/.exec(
-        rest,
-      );
-    if (skipped) {
-      start += skipped[0].length;
-      continue;
+    const paragraph = getParagraph(rest);
+    const isAside =
+      paragraph.startsWith('>') ||
+      isBadges(paragraph) ||
+      isHtml(paragraph) ||
+      isDefinitions(paragraph);
+    const length = SKIPPED.exec(rest)?.[0].length ?? (isAside ? paragraph.length : 0);
+    if (length === 0) {
+      return start;
     }
-    const [paragraph] = rest.split(/\n[ \t]*(?:\n|$)/, 1);
-    if (paragraph.startsWith('>') || isBadges(paragraph)) {
-      start += paragraph.length;
-      continue;
-    }
-    return /^(?:#{1,6} |```|~~~|\||[-*+] |\d+\. )/.test(paragraph)
-      ? undefined
-      : { start, end: start + paragraph.trimEnd().length };
+    start += length;
   }
-  return undefined;
+  return start;
+}
+
+/** Find the end of the title, or the start of the text without one. */
+export function findTitleEnd(docs: string): number {
+  const textStart = FRONT_MATTER.exec(docs)?.[0].length ?? 0;
+  const start = skipAsides(docs, textStart);
+  return findHeadings(docs).find((heading) => heading.start === start)?.end ?? textStart;
+}
+
+const BLOCK_START = /^(?:```|~~~|\||[-*+] |\d+[.)] |(?:[-*_][ \t]*){3,}$)/;
+/** Lines that end a paragraph without a blank one before. */
+const INTERRUPTION =
+  /\n {0,3}(?:#{1,6}(?:\s|$)|```|~~~|>|[-*+] |1[.)] |<!--|<\/?(?:details|div|h[1-6]|p|table|ul)\b|(?:[*_][ \t]*){3,}(?:\n|$))/i;
+
+/** Find the first paragraph below the title. */
+export function findIntro(docs: string): Range | undefined {
+  const start = skipAsides(docs, findTitleEnd(docs));
+  if (findHeadings(docs).some((heading) => heading.start === start)) {
+    return undefined;
+  }
+  const [paragraph] = getParagraph(docs.slice(start)).split(INTERRUPTION, 1);
+  return paragraph === '' || BLOCK_START.test(paragraph)
+    ? undefined
+    : { start, end: start + paragraph.trimEnd().length };
 }
 
 /** Get a relative link between files, which is empty for the same file. */
@@ -132,9 +215,9 @@ export function relativeLink(from: string, to: string): string {
 }
 
 /** Turn `[text][reference]` links into inline ones, as their definitions stay behind. */
-function inlineReferences(text: string, docs: string): string {
+function inlineReferences(text: string, docs: string, restore: (text: string) => string): string {
   const urls = new Map(
-    [...docs.matchAll(/^ {0,3}\[(?<label>[^\]]+)\]:[ \t]*(?<url>\S+)/gm)].map((match) => [
+    [...docs.matchAll(/^ {0,3}\[(?<label>[^^\]][^\]]*)\]:[ \t]*(?<url>\S+)/gm)].map((match) => [
       match[1].toLowerCase(),
       match[2],
     ]),
@@ -142,13 +225,14 @@ function inlineReferences(text: string, docs: string): string {
   return text.replaceAll(
     /\[(?<label>[^[\]]+)\](?:\[(?<reference>[^\]]*)\])?(?![[(:])/g,
     (match, label: string, reference: string | undefined) => {
-      const url = urls.get(
-        (reference === undefined || reference === '' ? label : reference).toLowerCase(),
-      );
+      const key = reference === undefined || reference === '' ? label : reference;
+      const url = urls.get(restore(key).toLowerCase());
       return url === undefined ? match : `[${label}](${url})`;
     },
   );
 }
+
+const CODE_SPAN = /(?<!`)(?<ticks>`+)(?!`).+?(?<!`)\k<ticks>(?!`)/gs;
 
 /** Rewrite the links of a text so that they work from another file. */
 export function moveLinks(
@@ -158,14 +242,29 @@ export function moveLinks(
   if (from === to) {
     return text;
   }
-  return inlineReferences(text, docs).replaceAll(/\]\((?<url>[^)\s]+)/g, (match, url: string) => {
-    if (/^(?:[a-z][a-z\d+.-]*:|\/)/i.test(url)) {
-      return match;
-    }
-    const suffixStart = url.search(/[?#]/);
-    const file = suffixStart === -1 ? url : url.slice(0, suffixStart);
-    const suffix = suffixStart === -1 ? '' : url.slice(suffixStart);
-    const target = file === '' ? from : path.resolve(path.dirname(from), file);
-    return `](${relativeLink(to, target)}${suffix}`;
-  });
+  // Code can look like links.
+  const codeSpans: Array<string> = [];
+  const masked = text.replaceAll(CODE_SPAN, (code) => `\uE000${codeSpans.push(code) - 1}\uE001`);
+  const restore = (value: string): string =>
+    value.replaceAll(
+      /\uE000(?<index>\d+)\uE001/g,
+      (_match, index: string) => codeSpans[Number(index)],
+    );
+
+  const moved = inlineReferences(masked.replaceAll(/\[\^[^\]]+\]/g, ''), docs, restore).replaceAll(
+    /\]\((?:<(?<bracketed>[^>]*)>|(?<bare>[^)\s]+))/g,
+    (match, bracketed: string | undefined, bare: string | undefined) => {
+      const url = bracketed ?? bare ?? '';
+      if (/^(?:[a-z][a-z\d+.-]*:|\/)/i.test(url)) {
+        return match;
+      }
+      const suffixStart = url.search(/[?#]/);
+      const file = suffixStart === -1 ? url : url.slice(0, suffixStart);
+      const suffix = suffixStart === -1 ? '' : url.slice(suffixStart);
+      const target = file === '' ? from : path.resolve(path.dirname(from), file);
+      const link = `${relativeLink(to, target)}${suffix}`;
+      return bracketed === undefined ? `](${link}` : `](<${link}>`;
+    },
+  );
+  return restore(moved);
 }

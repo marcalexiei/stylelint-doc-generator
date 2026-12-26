@@ -48,6 +48,8 @@ describe('cli', () => {
         'stylelint-doc-generator.config.js': "export default { ruleList: 'default.md' };",
         'other.js': "export default { ruleList: 'other.md' };",
         'empty.js': '',
+        'broken.js': "throw new Error('broken');",
+        'old-node.js': "throw Object.assign(new Error(), { code: 'ERR_UNKNOWN_FILE_EXTENSION' });",
       },
     );
 
@@ -64,14 +66,20 @@ describe('cli', () => {
         '',
       ].join('\n'),
     );
+
+    await expect(run(['--config', 'broken.js'], cwd)).resolves.toBe(2);
+    await expect(run(['--config', 'old-node.js'], cwd)).resolves.toBe(2);
+    expect(getOutput(stderr)).toMatch(/Can't load .+broken\.js: Error: broken/);
+    expect(getOutput(stderr)).toMatch(/can't load .+old-node\.js\. A TypeScript config needs/);
   });
 
-  it('explains mistakes, and throws other errors', async () => {
+  it('explains mistakes, and shows other errors with their stack', async () => {
     const { cwd } = await createPlugin({ a: {} }, { 'index.js': "throw new Error('broken');" });
 
     await expect(run(['--chekc'], cwd)).resolves.toBe(2);
     expect(getOutput(stderr)).toContain('--chekc');
-    await expect(run([], cwd)).rejects.toThrow('broken');
+    await expect(run([], cwd)).resolves.toBe(2);
+    expect(getOutput(stderr)).toMatch(/Error: broken\n +at /);
 
     await rm(path.join(cwd, 'package.json'));
 

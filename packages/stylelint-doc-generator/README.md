@@ -76,7 +76,7 @@ export default defineConfig({
 
 ### `format`
 
-A table has a column for each mark, and needs no extra formatting:
+A table has a column for each mark, and is laid out as Prettier does by default:
 
 | Rule                                   | Description                           | 🔧  |
 | :------------------------------------- | :------------------------------------ | :-: |
@@ -100,7 +100,7 @@ A list has them after the description:
 
 A section's heading can be the rule's name with or without the namespace, or its words, such as "No Accidental Hover" for `no-accidental-hover`.
 
-With a single rule, set `ruleList` to `false` as well.
+With a single rule documented in the file with the rule list, set `ruleList` to `false`.
 
 ### `groups`
 
@@ -149,7 +149,7 @@ export default defineConfig({
 
 ### `postprocess`
 
-Changes generated files before they're written or checked. Tables are already laid out as Prettier does, so you only need this if your formatter changes something else:
+Changes generated files before they're written or checked. You only need this if your formatter changes something else than the layout of tables, such as `*emphasis*` in descriptions:
 
 ```js
 import prettier from 'prettier';

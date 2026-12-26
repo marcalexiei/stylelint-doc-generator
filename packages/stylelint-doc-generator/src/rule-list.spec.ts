@@ -2,7 +2,7 @@ import { format } from 'prettier';
 import { describe, expect, it } from 'vitest';
 
 import type { Config } from './index.js';
-import { LIST_MARKERS, createPlugin } from './spec-helpers.js';
+import { FIXABLE_NOTICE, LIST_MARKERS, createPlugin } from './spec-helpers.js';
 
 describe('rule list', () => {
   it('lists rules by name, with their marks', async () => {
@@ -37,6 +37,14 @@ describe('rule list', () => {
     );
 
     await expect(plugin.generateFile('README.md')).resolves.toContain(example);
+  });
+
+  it('ignores markers in text and in indented code blocks', async () => {
+    const intro = `Put \`${LIST_MARKERS.split('\n')[0]}\` somewhere.\n\n1. Add:\n\n    \`\`\`md\n    ${LIST_MARKERS.replace('\n', '\n    ')}\n    \`\`\`\n\n## Rules\n\n`;
+    const plugin = await createPlugin({ a: {} }, { 'README.md': `${intro}${LIST_MARKERS}\n` });
+    const content = await plugin.generateFile('README.md');
+
+    expect(content?.startsWith(`${intro}<!-- begin auto-generated rules list -->\n\n|`)).toBe(true);
   });
 
   it('creates tables, without columns nothing uses', async () => {
@@ -163,6 +171,58 @@ describe('descriptions', () => {
 
     await expect(plugin.generateList({ format: 'list' })).resolves.toBe(
       '- [`a`](./src/rules/a/README.md): Disallow a, or not.',
+    );
+  });
+
+  it.each([
+    ['no title', 'Disallow a.\n\n## Options\n\nMore.\n'],
+    ['a heading right below', '# a\n\nDisallow a.\n## Options\n\nMore.\n'],
+    ['code right below', '# a\n\nDisallow a.\n```css\na {}\n```\n'],
+    ['a list right below', '# a\n\nDisallow a.\n- b\n- c\n'],
+    ['HTML', '<p align="center">\n  logo\n</p>\n\n# a\n\n<a name="a"></a>\n\nDisallow a.\n'],
+    ['an underlined title', 'a\n=\n\nDisallow a.\n'],
+    ['front matter', '---\ntitle: b\n---\n\n# a\n\nDisallow a.\n'],
+    [
+      'link definitions',
+      '# a\n\n[b]: https://example.com\n[c]: https://example.com\n\nDisallow a.\n',
+    ],
+  ])('finds the first paragraph with %s', async (_name, docs) => {
+    const plugin = await createPlugin({ a: { docs, meta: { fixable: true } } });
+
+    await expect(plugin.generateList({ format: 'list' })).resolves.toBe(
+      '- [`a`](./src/rules/a/README.md): Disallow a (Autofixable).',
+    );
+    await expect(plugin.generateFile('src/rules/a/README.md')).resolves.toContain(
+      `Disallow a.\n\n${FIXABLE_NOTICE}\n`,
+    );
+  });
+
+  it('has no description below a second heading', async () => {
+    const plugin = await createPlugin({ a: { docs: '# a\n\nOptions\n---\n\nMore.\n' } });
+
+    await expect(plugin.generate()).rejects.toThrow('"a" has no description');
+  });
+
+  it('leaves alone what only looks like a link', async () => {
+    const plugin = await createPlugin({
+      a: {
+        docs: '# a\n\nDisallow `x[i](j)`[^1], see [`b`][] and [c](<./my c.md>)?\n\n[^1]: Note.\n[`b`]: ./b.md\n',
+      },
+    });
+
+    await expect(plugin.generateList({ format: 'list' })).resolves.toBe(
+      '- [`a`](./src/rules/a/README.md): Disallow `x[i](j)`, see [`b`](./src/rules/a/b.md) and [c](<./src/rules/a/my c.md>)?',
+    );
+  });
+
+  it('rejects something else than a string', async () => {
+    const plugin = await createPlugin({ a: {} });
+
+    // @ts-expect-error -- a mistake in a JavaScript config
+    await expect(plugin.generate({ description: () => 42 })).rejects.toThrow("isn't a string");
+    // @ts-expect-error -- a mistake in a JavaScript config
+    await expect(plugin.generate({ postprocess: () => 42 })).rejects.toThrow(
+      'must return a string',
     );
   });
 

@@ -11,6 +11,7 @@ describe('plugin entry points', () => {
   it.each([
     ['main', { main: './index.js' }],
     ['a default main', {}],
+    ['a main without extension', { main: './index' }],
     ['exports', { exports: './index.js' }],
     ['export conditions', { exports: { types: './index.d.ts', default: './index.js' } }],
     [
@@ -98,6 +99,38 @@ Disallow b.
     expect(content).toContain(`\nDisallow b.\n\n${FIXABLE_NOTICE}\n\n## License\n`);
   });
 
+  it('prefers headings with the exact name', async () => {
+    const plugin = await createPlugin(
+      { options: { meta: { fixable: true } } },
+      {
+        'README.md': `# foo\n\n${LIST_MARKERS}\n\n## Options\n\nGlobal.\n\n### foo/options\n\nDisallow options.\n\n### foo options\n`,
+      },
+    );
+    const content = await plugin.generateFile('README.md', { ruleDocs: 'README.md#{name}' });
+
+    expect(content).toContain('(#foooptions) | Disallow options.');
+    expect(content).toContain(`Disallow options.\n\n${FIXABLE_NOTICE}`);
+  });
+
+  it('counts repeated headings in links', async () => {
+    const plugin = await createPlugin(
+      { 'no-a': {} },
+      { 'docs.md': '# no a\n\n## no-a\n\nDisallow a.\n' },
+    );
+
+    await expect(plugin.generateList({ ruleDocs: 'docs.md#{name}' })).resolves.toContain(
+      '(./docs.md#no-a-1)',
+    );
+  });
+
+  it('rejects ambiguous headings', async () => {
+    const plugin = await createPlugin({ 'no-a': {} }, { 'docs.md': '## No A\n\n## No a\n' });
+
+    await expect(plugin.generate({ ruleDocs: 'docs.md#{name}' })).rejects.toThrow(
+      '"no-a" has several headings in docs.md',
+    );
+  });
+
   it('reports rules without a section', async () => {
     const plugin = await createPlugin({ ...rules, 'no-c': {} }, { 'README.md': readme });
 
@@ -139,6 +172,12 @@ describe('files', () => {
 
     await expect(plugin.generateFile('README.md')).resolves.not.toMatch(/[^\r]\n/);
   });
+
+  it('leaves files with mixed line endings alone', async () => {
+    const plugin = await createPlugin({ a: { docs: '# a\r\n\r\nDisallow a.\n' } });
+
+    await expect(plugin.generateFile('src/rules/a/README.md')).resolves.toBeUndefined();
+  });
 });
 
 describe('setup mistakes', () => {
@@ -150,16 +189,37 @@ describe('setup mistakes', () => {
     ],
     ['a missing list file', { ruleList: 'x.md' }, 'File not found: x.md'],
     ['missing rule docs', { ruleDocs: 'docs/{name}.md' }, '"a" has no docs: docs/a.md not found'],
+    [
+      'the list and the docs in one file',
+      { ruleDocs: 'README.md' },
+      'README.md is both the "ruleList" and the "ruleDocs"',
+    ],
+    ['a marker without its end', { ruleList: 'OPEN.md' }, 'Add the end marker of "<!-- begin'],
     ['a missing plugin', { plugin: 'x.js' }, 'Build it first'],
     ['something else than a plugin', { plugin: 'bad.js' }, 'must export a Stylelint plugin'],
+    ['rules with the same name', { plugin: 'mixed.js' }, '"foo/a" and "foo/b/a" share a name'],
     ['an invalid option', { headingLevel: 7 }, '"headingLevel" must be an integer from 1 to 6'],
     ['an unknown option', { headingLevels: 2 }, 'unknown option "headingLevels"'],
   ])('explains %s', async (_name, config, message) => {
     const plugin = await createPlugin(
       { a: {} },
-      { 'EMPTY.md': '', 'bad.js': 'export default {};' },
+      {
+        'EMPTY.md': '',
+        'OPEN.md': `${LIST_MARKERS.split('\n')[0]}\n`,
+        'bad.js': 'export default {};',
+        'mixed.js': `export default [{ ruleName: 'foo/a', rule: ${RULE} }, { ruleName: 'foo/b/a', rule: () => {} }];`,
+      },
     );
 
     await expect(plugin.generate(config as Config)).rejects.toThrow(message);
+  });
+
+  it.each([
+    ['exports without an entry point', '{ "exports": { "./a": "./a.js" } }', 'no entry point'],
+    ['invalid JSON', '{', 'Invalid package.json'],
+  ])('explains a package.json with %s', async (_name, content, message) => {
+    const plugin = await createPlugin({ a: {} }, { 'package.json': content });
+
+    await expect(plugin.generate()).rejects.toThrow(message);
   });
 });

@@ -85,7 +85,7 @@ const DEFAULTS: Defaults = {
 type Validator = [isValid: (value: unknown) => boolean, expected: string];
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value: unknown): boolean => typeof value === 'string' && value !== '';
 const isFunction = (value: unknown): boolean => typeof value === 'function';
 const isArrayOf = (value: unknown, isValid: (item: unknown) => boolean): boolean =>
@@ -152,6 +152,19 @@ export function resolveConfig(config: Config): ResolvedConfig {
   return { ...DEFAULTS, ...Object.fromEntries(defined) };
 }
 
+async function importConfig(filePath: string): Promise<{ default?: unknown }> {
+  try {
+    return (await import(pathToFileURL(filePath).href)) as { default?: unknown };
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ERR_UNKNOWN_FILE_EXTENSION') {
+      throw new UserError(
+        `Node.js ${process.version} can't load ${filePath}. A TypeScript config needs 22.18 or later.`,
+      );
+    }
+    throw new UserError(`Can't load ${filePath}: ${String(error)}`);
+  }
+}
+
 export async function loadConfig(cwd: string, configPath?: string): Promise<Config> {
   const file = configPath ?? CONFIG_FILES.find((name) => existsSync(path.join(cwd, name)));
   if (file === undefined) {
@@ -163,7 +176,7 @@ export async function loadConfig(cwd: string, configPath?: string): Promise<Conf
     throw new UserError(`Config file not found: ${file}`);
   }
 
-  const module = (await import(pathToFileURL(absolutePath).href)) as { default?: unknown };
+  const module = await importConfig(absolutePath);
   if (!isObject(module.default)) {
     throw new UserError(`${file} must export an object by default.`);
   }

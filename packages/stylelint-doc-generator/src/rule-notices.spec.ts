@@ -65,6 +65,14 @@ describe('rule notices', () => {
     await expect(plugin.generateFile(FILE)).resolves.toBeUndefined();
   });
 
+  it('leaves docs that mention `--fix` alone', async () => {
+    const plugin = await createPlugin({
+      a: { meta: { fixable: true }, docs: '# a\n\nDisallow a. The `--fix` flag fixes it.\n' },
+    });
+
+    await expect(plugin.generateFile(FILE)).resolves.toBeUndefined();
+  });
+
   it('can be turned off', async () => {
     const plugin = await createPlugin({ a: { meta: { fixable: true } } });
 
