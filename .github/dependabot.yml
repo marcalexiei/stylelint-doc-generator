@@ -36,15 +36,11 @@ updates:
         patterns:
           - '@changesets/*'
 
-      # typescript-eslint ships as one version across all its entry points
       typescript:
         applies-to: 'version-updates'
         patterns:
           - '@types/*'
-          - '@typescript/*'
-          - '@typescript-eslint/*'
           - 'typescript'
-          - 'typescript-eslint'
 
       # `@vitest/coverage-v8` must move with `vitest`
       vitest:
@@ -53,13 +49,12 @@ updates:
           - '@vitest/*'
           - 'vitest'
 
-      eslint:
+      oxlint:
         applies-to: 'version-updates'
         patterns:
-          - '@marcalexiei/eslint-config'
-          - 'eslint'
-          - 'eslint-import-resolver-*'
-          - 'eslint-plugin-*'
+          - '@marcalexiei/oxlint-config'
+          - 'oxlint'
+          - 'oxlint-tsgolint'
 
       prettier:
         applies-to: 'version-updates'

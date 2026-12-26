@@ -13,7 +13,7 @@ pre-commit:
 
     - name: lint
       glob: '*.{js,ts,mts,cts}'
-      run: pnpm exec eslint --fix --no-warn-ignored {staged_files}
+      run: pnpm exec oxlint --fix --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
 
 pre-push:

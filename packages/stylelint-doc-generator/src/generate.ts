@@ -62,7 +62,7 @@ async function readRuleDocs(
   for (const rule of rules) {
     const file = template.replaceAll('{name}', rule.name);
     const filePath = path.resolve(cwd, file);
-    // eslint-disable-next-line no-await-in-loop -- rules can share a file
+    // oxlint-disable-next-line no-await-in-loop -- rules can share a file
     const markdown = await files.read(filePath);
     if (markdown === undefined) {
       problems.push(`"${rule.name}" has no docs: ${file} not found`);
@@ -177,7 +177,7 @@ export async function generate(userConfig: Config, cwd: string): Promise<Array<C
   }
   if (config.notices) {
     for (const entry of ruleDocs) {
-      // eslint-disable-next-line no-await-in-loop -- rules can share a file
+      // oxlint-disable-next-line no-await-in-loop -- rules can share a file
       await updateRuleDocs(entry, files);
     }
   }
@@ -189,7 +189,7 @@ export async function generate(userConfig: Config, cwd: string): Promise<Array<C
     if (isUnchanged && !hasBlock(markdown)) {
       continue;
     }
-    // eslint-disable-next-line no-await-in-loop -- keeps the order of the files
+    // oxlint-disable-next-line no-await-in-loop -- keeps the order of the files
     const processed = (await config.postprocess?.(markdown, filePath)) ?? markdown;
     const after = processed.replaceAll(/\r?\n/g, eol);
     if (after !== original) {

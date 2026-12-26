@@ -128,7 +128,10 @@ jobs:
         run: pnpm run lint:changesets
 
       - name: Lint
-        run: pnpm run lint
+        run: pnpm run lint:ci
+
+      - name: Lint (unused code)
+        run: pnpm run lint:knip
 
       # attw over a `pnpm pack` tarball.
       # Runs after Build because it inspects `dist`, not `src`.

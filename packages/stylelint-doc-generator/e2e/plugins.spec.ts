@@ -17,10 +17,10 @@ import type { PluginCase } from './plugins.js';
 const LIST_MARKERS =
   '<!-- begin auto-generated rules list -->\n<!-- end auto-generated rules list -->\n';
 
-// eslint-disable-next-line @typescript-eslint/strict-void-return -- overloads confuse the rule
+// oxlint-disable-next-line @typescript-eslint/strict-void-return -- overloads confuse the rule
 const exec = promisify(execFile);
 
-// eslint-disable-next-line vitest/require-hook -- set in `beforeAll`
+// oxlint-disable-next-line vitest/require-hook -- set in `beforeAll`
 let root = '';
 
 const handwrittenGroups = new Map<string, Record<string, string>>();

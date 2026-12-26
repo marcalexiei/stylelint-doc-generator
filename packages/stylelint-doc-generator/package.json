@@ -50,8 +50,8 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:dev",
-    "@typescript/native": "catalog:dev",
     "tsdown": "catalog:dev",
+    "typescript": "catalog:dev",
     "vitest": "catalog:dev"
   },
   "engines": {

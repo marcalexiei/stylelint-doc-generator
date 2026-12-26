@@ -15,7 +15,7 @@ pnpm install
 pnpm run validate
 ```
 
-`pnpm install` also installs the Git hooks: Prettier and ESLint before a commit, type checking and tests before a push.
+`pnpm install` also installs the Git hooks: Prettier and oxlint before a commit, type checking and tests before a push.
 
 ## Run tests 🧪
 
@@ -33,7 +33,8 @@ pnpm run test:plugins
 
 ```shell
 pnpm run lint
-pnpm run lint:js:fix
+pnpm run lint:fix
+pnpm run lint:knip
 pnpm run format
 ```
 

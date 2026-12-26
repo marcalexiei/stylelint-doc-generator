@@ -13,7 +13,7 @@ pnpm monorepo with one published package, `stylelint-doc-generator` (`packages/s
 pnpm test              # unit specs
 pnpm run test:plugins  # generate the docs of published plugins (needs network)
 pnpm run typecheck
-pnpm run lint          # ESLint and knip
+pnpm run lint          # oxlint, with type checking
 pnpm run validate      # everything except `test:plugins`
 ```
 
