@@ -19,11 +19,6 @@ updates:
     cooldown:
       default-days: 7
 
-  # NOTE: groups intentionally omit `dependency-type`.
-  # Dependabot classifies every pnpm catalog entry (pnpm-workspace.yaml) as `production`
-  # regardless of how the referencing package.json declares it,
-  # so a `dependency-type: development` filter silently excludes all of them and each one lands in its own PR.
-  # See https://github.com/dependabot/dependabot-core/issues/14824.
   - package-ecosystem: 'npm'
     directory: '/'
     schedule:
@@ -68,6 +63,7 @@ updates:
           - '@arethetypeswrong/cli'
           - 'knip'
           - 'lefthook'
+          - 'oxfmt'
           - 'tsdown'
     cooldown:
       default-days: 7
