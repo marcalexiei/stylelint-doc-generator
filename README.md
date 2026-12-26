@@ -17,3 +17,7 @@
 Monorepo of [`stylelint-doc-generator`](packages/stylelint-doc-generator), which generates and checks the rule docs of [Stylelint](https://stylelint.io) plugins.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to work on it.
+
+## Credits
+
+Based on the idea of [eslint-doc-generator](https://github.com/eslint-community/eslint-doc-generator) by [Bryan Mishkin](https://github.com/bmish), which does the same for ESLint plugins. The comment markers follow its format.

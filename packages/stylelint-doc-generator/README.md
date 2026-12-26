@@ -7,8 +7,6 @@ It writes:
 - the rule list in your `README.md`, with a description and marks for autofixable and deprecated rules
 - a notice in the docs of each autofixable or deprecated rule
 
-Inspired by [eslint-doc-generator](https://github.com/eslint-community/eslint-doc-generator).
-
 ## Usage
 
 ```sh
@@ -150,6 +148,10 @@ export default defineConfig({
     prettier.format(content, { ...(await prettier.resolveConfig(filepath)), filepath }),
 });
 ```
+
+## Credits
+
+Based on the idea of [eslint-doc-generator](https://github.com/eslint-community/eslint-doc-generator) by [Bryan Mishkin](https://github.com/bmish), which does the same for ESLint plugins. The comment markers follow its format.
 
 ## License
 
