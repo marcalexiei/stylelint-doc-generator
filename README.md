@@ -52,10 +52,11 @@ Then run it from your plugin's folder, after the build if there is one:
 npx stylelint-doc-generator
 ```
 
-| Option            | Description                                                      |
-| :---------------- | :--------------------------------------------------------------- |
-| `--check`         | Change nothing, and fail with a diff if the docs are out of date |
-| `--config <path>` | Use another [config file](#config)                               |
+| Option             | Description                                                                           |
+| :----------------- | :------------------------------------------------------------------------------------ |
+| `--check`          | Change nothing, and fail with a diff if the docs are out of date                      |
+| `--config <path>`  | Use another [config file](#config)                                                    |
+| `--init-rule-docs` | Create the docs of rules that have none, with their title and `meta.docs.description` |
 
 To keep the docs up to date, add the check to the scripts you run in CI:
 

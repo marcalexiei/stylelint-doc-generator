@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import type { Config, ResolvedConfig } from './config.js';
@@ -46,27 +47,42 @@ interface Context {
 const LIST_BLOCK = 'rules list';
 const SECTION_SUFFIX = '#{name}';
 
+interface RuleLocations {
+  isSection: boolean;
+  /** Get the file that documents a rule. */
+  getFile: (rule: Rule) => string;
+}
+
+function locateRuleDocs(
+  rules: ReadonlyArray<Rule>,
+  { ruleDocs }: Pick<ResolvedConfig, 'ruleDocs'>,
+): RuleLocations {
+  if (rules.length > 1 && !ruleDocs.includes('{name}')) {
+    throw new UserError(
+      `"ruleDocs" must contain "{name}", as the plugin has ${rules.length} rules. For sections of one file, use "${ruleDocs}${SECTION_SUFFIX}".`,
+    );
+  }
+  const isSection = ruleDocs.endsWith(SECTION_SUFFIX);
+  const template = isSection ? ruleDocs.slice(0, -SECTION_SUFFIX.length) : ruleDocs;
+  return { isSection, getFile: ({ name }) => template.replaceAll('{name}', name) };
+}
+
 async function readRuleDocs(
   rules: ReadonlyArray<Rule>,
   { config, cwd, files }: Context,
 ): Promise<Array<RuleDocs>> {
-  const isSection = config.ruleDocs.endsWith(SECTION_SUFFIX);
-  const template = isSection ? config.ruleDocs.slice(0, -SECTION_SUFFIX.length) : config.ruleDocs;
-  if (rules.length > 1 && !config.ruleDocs.includes('{name}')) {
-    throw new UserError(
-      `"ruleDocs" must contain "{name}", as the plugin has ${rules.length} rules. For sections of one file, use "${config.ruleDocs}${SECTION_SUFFIX}".`,
-    );
-  }
-
+  const { getFile, isSection } = locateRuleDocs(rules, config);
   const result: Array<RuleDocs> = [];
   const problems: Array<string> = [];
+  let hint = '';
   for (const rule of rules) {
-    const file = template.replaceAll('{name}', rule.name);
+    const file = getFile(rule);
     const filePath = path.resolve(cwd, file);
     // oxlint-disable-next-line no-await-in-loop -- rules can share a file
     const markdown = await files.read(filePath);
     if (markdown === undefined) {
       problems.push(`"${rule.name}" has no docs: ${file} not found`);
+      hint = isSection ? '' : ', or create the missing files with --init-rule-docs';
       continue;
     }
     if (!isSection) {
@@ -86,7 +102,7 @@ async function readRuleDocs(
     }
   }
   if (problems.length > 0) {
-    throw UserError.list('Fix the rule docs:', problems);
+    throw UserError.list(`Fix the rule docs${hint}:`, problems);
   }
   return result;
 }
@@ -190,6 +206,38 @@ async function postprocess(
   return result;
 }
 
+/** Run `postprocess` and the formatter on a file with generated content. */
+async function finish(
+  markdown: string,
+  filePath: string,
+  { config, cwd }: Pick<Context, 'config' | 'cwd'>,
+): Promise<string> {
+  const processed = await postprocess(markdown, filePath, config);
+  const formatted = await formatFile(processed, filePath, { cwd, formatter: config.formatter });
+  return formatted.replaceAll('\r\n', '\n');
+}
+
+/** Work out the docs of rules that have none yet, and return the new files without writing them. */
+export async function initRuleDocs(userConfig: Config, cwd: string): Promise<Array<Change>> {
+  const config = resolveConfig(userConfig);
+  const rules = await loadRules(cwd, config.plugin);
+  const { getFile, isSection } = locateRuleDocs(rules, config);
+  if (isSection) {
+    throw new UserError(
+      `--init-rule-docs only creates files, and "${config.ruleDocs}" is a section: add the missing ones by hand`,
+    );
+  }
+  const missing = rules.filter((rule) => !existsSync(path.resolve(cwd, getFile(rule))));
+  return Promise.all(
+    missing.map(async (rule): Promise<Change> => {
+      const filePath = path.resolve(cwd, getFile(rule));
+      const paragraphs = [`# ${rule.name}`, rule.description?.trim() ?? ''].filter(Boolean);
+      const after = await finish(`${paragraphs.join('\n\n')}\n`, filePath, { config, cwd });
+      return { path: path.relative(cwd, filePath), before: '', after };
+    }),
+  );
+}
+
 /** Work out what the docs should be, and return the files to change without writing them. */
 export async function generate(userConfig: Config, cwd: string): Promise<Array<Change>> {
   const config = resolveConfig(userConfig);
@@ -216,10 +264,7 @@ export async function generate(userConfig: Config, cwd: string): Promise<Array<C
       continue;
     }
     // oxlint-disable-next-line no-await-in-loop -- keeps the order of the files
-    const processed = await postprocess(markdown, filePath, config);
-    // oxlint-disable-next-line no-await-in-loop -- keeps the order of the files
-    const formatted = await formatFile(processed, filePath, { cwd, formatter: config.formatter });
-    const result = formatted.replaceAll('\r\n', '\n');
+    const result = await finish(markdown, filePath, context);
     if (result !== source) {
       const after = result.replaceAll('\n', eol);
       changes.push({ path: path.relative(cwd, filePath), before: original, after });
