@@ -152,10 +152,6 @@ export default defineConfig({
 });
 ```
 
-## Requirements
-
-Node.js 20.19, 22.12, or 24 and later.
-
 ## Credits
 
 Based on [eslint-doc-generator](https://github.com/eslint-community/eslint-doc-generator) by [Bryan Mishkin](https://github.com/bmish), which does the same for ESLint plugins.
