@@ -76,7 +76,7 @@ export default defineConfig({
 
 ### `format`
 
-A table has a column for each mark, and is laid out as Prettier does by default:
+A table has a column for each mark:
 
 | Rule                                   | Description                           | 🔧  |
 | :------------------------------------- | :------------------------------------ | :-: |
@@ -149,7 +149,7 @@ export default defineConfig({
 
 ### `postprocess`
 
-Changes generated files before they're written or checked. You only need this if your formatter changes something else than the layout of tables, such as `*emphasis*` in descriptions:
+Changes generated files before they're written or checked. The generated Markdown isn't formatted, so if you use a formatter, call it here. For example, with [Prettier](https://prettier.io):
 
 ```js
 import prettier from 'prettier';

@@ -1,4 +1,3 @@
-import { format } from 'prettier';
 import { describe, expect, it } from 'vitest';
 
 import type { Config } from './index.js';
@@ -57,28 +56,12 @@ describe('rule list', () => {
       [
         'Key: 🔧 can be fixed automatically.',
         '',
-        '| Rule                           | Description    | 🔧  |',
-        '| :----------------------------- | :------------- | :-: |',
-        '| [`a`](./src/rules/a/README.md) | Disallow a.    | 🔧  |',
-        '| [`b`](./src/rules/b/README.md) | Disallow `\\|`. |     |',
+        '| Rule | Description | 🔧 |',
+        '| :-- | :-- | :-: |',
+        '| [`a`](./src/rules/a/README.md) | Disallow a. | 🔧 |',
+        '| [`b`](./src/rules/b/README.md) | Disallow `\\|`. |  |',
       ].join('\n'),
     );
-  });
-
-  it('lays out tables as Prettier does', async () => {
-    const plugin = await createPlugin({
-      a: { meta: { fixable: true, deprecated: true } },
-      'long-name': { docs: '# long-name\n\nDisallow `|`, 漢字, ⚠️ and é.\n' },
-    });
-    const presets = [
-      { title: 'Recommended', emoji: '⭐', config: { rules: { 'foo/a': true } } },
-      { title: 'Strict', emoji: '⚙️', config: { rules: { 'foo/a': true } } },
-      { title: 'All', emoji: 'All', config: { rules: { 'foo/long-name': true } } },
-      { title: 'Next', emoji: 'Next', config: { rules: { 'foo/long-name': true } } },
-    ];
-    const table = `${await plugin.generateList({ presets })}\n`;
-
-    await expect(format(table, { parser: 'markdown' })).resolves.toBe(table);
   });
 
   it('marks the rules presets turn on', async () => {
@@ -101,8 +84,8 @@ describe('rule list', () => {
         '- [`d`](./src/rules/d/README.md): Disallow d (Recommended, Autofixable).',
       ].join('\n'),
     );
-    await expect(plugin.generateList({ presets })).resolves.toMatch(
-      /^Key: ⭐ in the Recommended config, 🔧 can be fixed automatically\.\n\n\| Rule .+ \| ⭐ {2}\| 🔧 {2}\|\n/,
+    await expect(plugin.generateList({ presets })).resolves.toContain(
+      'Key: ⭐ in the Recommended config, 🔧 can be fixed automatically.\n\n| Rule | Description | ⭐ | 🔧 |',
     );
   });
 

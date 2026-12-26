@@ -4,7 +4,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
-import { format } from 'prettier';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Change } from '../src/index.js';
@@ -100,14 +99,6 @@ async function compareGroups(
   ];
 }
 
-/** Get the generated list, and the same list formatted by Prettier. */
-async function formatList(plugin: PluginCase): Promise<[list: string, formatted: string]> {
-  const markdown = plugin.list ? await readFile(getListPath(plugin), 'utf8') : '';
-  const list =
-    /<!-- begin auto-generated rules list -->.+rules list -->\n/s.exec(markdown)?.[0] ?? '';
-  return [list, await format(list, { parser: 'markdown' })];
-}
-
 async function findUnlisted(
   plugin: PluginCase,
   rules: ReadonlyArray<Rule>,
@@ -162,9 +153,6 @@ describe('published plugins', () => {
 
     const [handwritten, generated] = await compareGroups(plugin);
     expect(generated).toStrictEqual(handwritten);
-
-    const [list, formattedList] = await formatList(plugin);
-    expect(list).toBe(formattedList);
 
     await expect(generate(config, cwd)).resolves.toStrictEqual([]);
   });
