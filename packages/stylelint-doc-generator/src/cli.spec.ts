@@ -30,7 +30,7 @@ describe('cli', () => {
     const before = await read('README.md');
 
     await expect(run(['--check'], cwd)).resolves.toBe(1);
-    expect(getOutput(stderr)).toMatch(/^\+- \[`a`\]/m);
+    expect(getOutput(stderr)).toMatch(/^\+\| \[`a`\]/m);
     await expect(read('README.md')).resolves.toBe(before);
 
     await expect(run([], cwd)).resolves.toBe(0);

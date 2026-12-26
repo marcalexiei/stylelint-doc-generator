@@ -38,7 +38,7 @@ export interface Config {
    * @default 'src/rules/{name}/README.md'
    */
   ruleDocs?: string;
-  /** @default 'list' */
+  /** @default 'table' */
   format?: 'list' | 'table';
   /**
    * Level of the group headings.
@@ -76,7 +76,7 @@ const CONFIG_FILES = ['js', 'mjs', 'ts', 'mts'].map(
 const DEFAULTS: Defaults = {
   ruleList: 'README.md',
   ruleDocs: 'src/rules/{name}/README.md',
-  format: 'list',
+  format: 'table',
   headingLevel: 3,
   presets: [],
   notices: true,

@@ -105,7 +105,7 @@ function documentRules(
   for (const entry of ruleDocs) {
     const { anchor, docs, filePath, rule } = entry;
     const text = describeRule(entry, config)?.trim() ?? '';
-    const description = text.replaceAll(/\s*\n\s*/g, ' ');
+    const description = text.replaceAll(/\s+/g, ' ');
     if (text === '') {
       problems.push(`"${rule.name}" has no description: start its docs with a paragraph`);
     } else if (/\n\s*\n/.test(text)) {

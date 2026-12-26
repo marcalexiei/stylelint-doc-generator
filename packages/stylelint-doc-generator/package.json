@@ -46,10 +46,12 @@
     "test:plugins": "vitest run --root e2e"
   },
   "dependencies": {
-    "diff": "^9.0.0"
+    "diff": "^9.0.0",
+    "string-width": "^8.0.0"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:dev",
+    "prettier": "catalog:dev",
     "tsdown": "catalog:dev",
     "typescript": "catalog:dev",
     "vitest": "catalog:dev"

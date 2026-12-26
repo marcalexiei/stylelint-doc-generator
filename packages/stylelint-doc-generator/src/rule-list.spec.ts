@@ -1,5 +1,7 @@
+import { format } from 'prettier';
 import { describe, expect, it } from 'vitest';
 
+import type { Config } from './index.js';
 import { LIST_MARKERS, createPlugin } from './spec-helpers.js';
 
 describe('rule list', () => {
@@ -10,7 +12,7 @@ describe('rule list', () => {
       a: {},
     });
 
-    await expect(plugin.generateList()).resolves.toBe(
+    await expect(plugin.generateList({ format: 'list' })).resolves.toBe(
       [
         '- [`a`](./src/rules/a/README.md): Disallow a.',
         '- [`b`](./src/rules/b/README.md): Disallow b (Autofixable).',
@@ -43,16 +45,32 @@ describe('rule list', () => {
       b: { docs: '# b\n\nDisallow `|`.\n' },
     });
 
-    await expect(plugin.generateList({ format: 'table' })).resolves.toBe(
+    await expect(plugin.generateList()).resolves.toBe(
       [
         'Key: 🔧 can be fixed automatically.',
         '',
-        '| Rule | Description | 🔧 |',
-        '| :-- | :-- | :-: |',
-        '| [`a`](./src/rules/a/README.md) | Disallow a. | 🔧 |',
-        '| [`b`](./src/rules/b/README.md) | Disallow `\\|`. |  |',
+        '| Rule                           | Description    | 🔧  |',
+        '| :----------------------------- | :------------- | :-: |',
+        '| [`a`](./src/rules/a/README.md) | Disallow a.    | 🔧  |',
+        '| [`b`](./src/rules/b/README.md) | Disallow `\\|`. |     |',
       ].join('\n'),
     );
+  });
+
+  it('lays out tables as Prettier does', async () => {
+    const plugin = await createPlugin({
+      a: { meta: { fixable: true, deprecated: true } },
+      'long-name': { docs: '# long-name\n\nDisallow `|`, 漢字, ⚠️ and é.\n' },
+    });
+    const presets = [
+      { title: 'Recommended', emoji: '⭐', config: { rules: { 'foo/a': true } } },
+      { title: 'Strict', emoji: '⚙️', config: { rules: { 'foo/a': true } } },
+      { title: 'All', emoji: 'All', config: { rules: { 'foo/long-name': true } } },
+      { title: 'Next', emoji: 'Next', config: { rules: { 'foo/long-name': true } } },
+    ];
+    const table = `${await plugin.generateList({ presets })}\n`;
+
+    await expect(format(table, { parser: 'markdown' })).resolves.toBe(table);
   });
 
   it('marks the rules presets turn on', async () => {
@@ -67,7 +85,7 @@ describe('rule list', () => {
       },
     ];
 
-    await expect(plugin.generateList({ presets })).resolves.toBe(
+    await expect(plugin.generateList({ presets, format: 'list' })).resolves.toBe(
       [
         '- [`a`](./src/rules/a/README.md): Disallow a (Recommended).',
         '- [`b`](./src/rules/b/README.md): Disallow b.',
@@ -75,8 +93,8 @@ describe('rule list', () => {
         '- [`d`](./src/rules/d/README.md): Disallow d (Recommended, Autofixable).',
       ].join('\n'),
     );
-    await expect(plugin.generateList({ presets, format: 'table' })).resolves.toContain(
-      'Key: ⭐ in the Recommended config, 🔧 can be fixed automatically.\n\n| Rule | Description | ⭐ | 🔧 |',
+    await expect(plugin.generateList({ presets })).resolves.toMatch(
+      /^Key: ⭐ in the Recommended config, 🔧 can be fixed automatically\.\n\n\| Rule .+ \| ⭐ {2}\| 🔧 {2}\|\n/,
     );
   });
 
@@ -102,7 +120,8 @@ describe('rule list', () => {
 
   it('groups rules in the order of the config', async () => {
     const plugin = await createPlugin({ 'at-if': {}, 'at-use': {}, 'no-at': {} });
-    const config = {
+    const config: Config = {
+      format: 'list',
       headingLevel: 2,
       groups: [
         { title: 'If', rules: ['at-if'] },
@@ -142,7 +161,7 @@ describe('descriptions', () => {
       },
     });
 
-    await expect(plugin.generateList()).resolves.toBe(
+    await expect(plugin.generateList({ format: 'list' })).resolves.toBe(
       '- [`a`](./src/rules/a/README.md): Disallow a, or not.',
     );
   });
@@ -155,7 +174,7 @@ describe('descriptions', () => {
       b: {},
     });
 
-    await expect(plugin.generateList()).resolves.toContain(
+    await expect(plugin.generateList({ format: 'list' })).resolves.toContain(
       '- [`a`](./src/rules/a/README.md): Like [b](./src/rules/b/README.md#options), [docs](https://example.com), [below](./src/rules/a/README.md#options), [one](https://example.com/1), [Two](./src/rules/two.md) and [three](https://example.com/3), not [four].',
     );
   });
@@ -168,6 +187,7 @@ describe('descriptions', () => {
 
     await expect(
       plugin.generateList({
+        format: 'list',
         description: (_rule, docs) => /\*\*Summary:\*\* (?<text>.+)/.exec(docs)?.groups?.text,
       }),
     ).resolves.toBe(

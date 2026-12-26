@@ -23,7 +23,7 @@ describe('plugin entry points', () => {
       { 'package.json': JSON.stringify({ type: 'module', ...fields }) },
     );
 
-    await expect(plugin.generateList()).resolves.toBe(LIST);
+    await expect(plugin.generateList({ format: 'list' })).resolves.toBe(LIST);
   });
 
   it.each([
@@ -41,7 +41,7 @@ describe('plugin entry points', () => {
   ])('loads %s', async (_name, content) => {
     const plugin = await createPlugin({ a: {} }, { 'index.js': content });
 
-    await expect(plugin.generateList()).resolves.toBe(LIST);
+    await expect(plugin.generateList({ format: 'list' })).resolves.toBe(LIST);
   });
 });
 
@@ -73,7 +73,9 @@ Disallow b.
   it('lists rules with links to their sections', async () => {
     const plugin = await createPlugin(rules, { 'README.md': readme });
 
-    await expect(plugin.generateList({ ruleDocs: 'README.md#{name}' })).resolves.toBe(
+    await expect(
+      plugin.generateList({ format: 'list', ruleDocs: 'README.md#{name}' }),
+    ).resolves.toBe(
       '- [`no-a`](#foono-a): Disallow a. See [options](#options) (Autofixable).\n- [`no-b`](#no-b): Disallow b (Autofixable).',
     );
   });
@@ -81,7 +83,9 @@ Disallow b.
   it('links to sections of another file', async () => {
     const plugin = await createPlugin(rules, { 'docs/rules.md': readme });
 
-    await expect(plugin.generateList({ ruleDocs: 'docs/rules.md#{name}' })).resolves.toContain(
+    await expect(
+      plugin.generateList({ format: 'list', ruleDocs: 'docs/rules.md#{name}' }),
+    ).resolves.toContain(
       '- [`no-a`](./docs/rules.md#foono-a): Disallow a. See [options](./docs/rules.md#options) (Autofixable).',
     );
   });

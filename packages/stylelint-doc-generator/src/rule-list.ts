@@ -1,3 +1,5 @@
+import stringWidth from 'string-width';
+
 import type { ConfigGroup, ConfigPreset, ResolvedConfig } from './config.js';
 import type { Rule } from './load-rules.js';
 import { UserError } from './user-error.js';
@@ -91,17 +93,38 @@ function toListItem(rule: DocumentedRule, marks: ReadonlyArray<Mark>): string {
   return `- [\`${rule.name}\`](${rule.link}): ${rule.description.replace(/\.$/, '')}${suffix}.`;
 }
 
+const isMark = (column: number): boolean => column > 1;
+
+function alignCenter(text: string, width: number): string {
+  const space = width - stringWidth(text);
+  const left = Math.floor(space / 2);
+  return ' '.repeat(left) + text + ' '.repeat(space - left);
+}
+
+/** Create a table laid out as Prettier does, so formatting it changes nothing. */
 function toTable(rules: ReadonlyArray<DocumentedRule>, marks: ReadonlyArray<Mark>): string {
-  const rows = [
+  const [header, ...rows] = [
     ['Rule', 'Description', ...marks.map(({ emoji }) => emoji)],
-    [':--', ':--', ...marks.map(() => ':-:')],
     ...rules.map((rule) => [
       `[\`${rule.name}\`](${rule.link})`,
       rule.description.replaceAll('|', String.raw`\|`),
       ...marks.map((mark) => (mark.applies(rule) ? mark.emoji : '')),
     ]),
   ];
-  return rows.map((row) => `| ${row.join(' | ')} |`).join('\n');
+  const widths = header.map((_, column) =>
+    Math.max(3, ...[header, ...rows].map((row) => stringWidth(row[column]))),
+  );
+  const delimiters = widths.map((width, column) =>
+    isMark(column) ? `:${'-'.repeat(width - 2)}:` : `:${'-'.repeat(width - 1)}`,
+  );
+  const alignCell = (cell: string, column: number): string =>
+    isMark(column)
+      ? alignCenter(cell, widths[column])
+      : cell + ' '.repeat(widths[column] - stringWidth(cell));
+
+  return [header, delimiters, ...rows]
+    .map((row) => `| ${row.map((cell, column) => alignCell(cell, column)).join(' | ')} |`)
+    .join('\n');
 }
 
 export function createRuleList(

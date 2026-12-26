@@ -35,6 +35,7 @@ export const plugins: Array<PluginCase> = [
     repo: 'stylelint-scss/stylelint-scss#4ade329508b399432c3d4cdd3f478dc469cbd17e',
     list: { after: '## List of rules\n', before: '\n## ' },
     config: {
+      format: 'list',
       groups: [
         { title: '`@`-each', rules: ['at-each-*'] },
         { title: '`@`-else', rules: ['at-else-*'] },
@@ -75,6 +76,7 @@ export const plugins: Array<PluginCase> = [
     config: {
       ruleList: 'docs/user-guide/rules.md',
       ruleDocs: 'lib/rules/{name}/README.md',
+      format: 'list',
       headingLevel: 2,
       groups: [
         { title: 'Color', rules: ['color-*'] },
@@ -104,7 +106,7 @@ export const plugins: Array<PluginCase> = [
     version: '9.0.0',
     ruleCount: 4,
     list: { after: '## Rules\n', before: '\n## Autofixing' },
-    config: { ruleDocs: 'rules/{name}/README.md' },
+    config: { format: 'list', ruleDocs: 'rules/{name}/README.md' },
   },
   {
     name: '@double-great/stylelint-a11y',
@@ -112,7 +114,6 @@ export const plugins: Array<PluginCase> = [
     ruleCount: 12,
     list: { after: '## Rules\n', before: '\n## Configurations' },
     config: {
-      format: 'table',
       presets: [
         {
           title: 'Recommended',
@@ -137,7 +138,6 @@ export const plugins: Array<PluginCase> = [
       plugin: 'lib/rules/index.mjs',
       ruleList: 'docs/user-guide/rules.md',
       ruleDocs: 'lib/rules/{name}/README.md',
-      format: 'table',
     },
   },
 

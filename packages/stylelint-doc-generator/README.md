@@ -66,13 +66,27 @@ export default defineConfig({
 | `plugin`                      | entry point in `package.json`  | Path to the plugin                        |
 | `ruleList`                    | `'README.md'`                  | File with the rule list, `false` for none |
 | [`ruleDocs`](#ruledocs)       | `'src/rules/{name}/README.md'` | Where the rules are documented            |
-| `format`                      | `'list'`                       | `'list'` or `'table'`                     |
+| [`format`](#format)           | `'table'`                      | `'table'` or `'list'`                     |
 | [`groups`](#groups)           | none                           | Headings to put the rules under           |
 | `headingLevel`                | `3`                            | Level of the group headings               |
 | [`presets`](#presets)         | none                           | Configs to mark rules with                |
 | `notices`                     | `true`                         | Whether to add notices to the rule docs   |
 | [`description`](#description) | none                           | Function that gets a rule's description   |
 | [`postprocess`](#postprocess) | none                           | Function that changes generated files     |
+
+### `format`
+
+A table has a column for each mark, and needs no extra formatting:
+
+| Rule                                   | Description                           | 🔧  |
+| :------------------------------------- | :------------------------------------ | :-: |
+| [`at-if-no-null`](#format)             | Disallow `null` in `@if` statements.  |     |
+| [`at-else-empty-line-before`](#format) | Require an empty line before `@else`. | 🔧  |
+
+A list has them after the description:
+
+- [`at-if-no-null`](#format): Disallow `null` in `@if` statements.
+- [`at-else-empty-line-before`](#format): Require an empty line before `@else` (Autofixable).
 
 ### `ruleDocs`
 
@@ -117,7 +131,6 @@ import { defineConfig } from 'stylelint-doc-generator';
 import recommended from './recommended.js';
 
 export default defineConfig({
-  format: 'table',
   presets: [{ title: 'Recommended', emoji: '✅', config: recommended }],
 });
 ```
@@ -136,14 +149,13 @@ export default defineConfig({
 
 ### `postprocess`
 
-Changes generated files before they're written or checked, for example to format tables with Prettier:
+Changes generated files before they're written or checked. Tables are already laid out as Prettier does, so you only need this if your formatter changes something else:
 
 ```js
 import prettier from 'prettier';
 import { defineConfig } from 'stylelint-doc-generator';
 
 export default defineConfig({
-  format: 'table',
   postprocess: async (content, filepath) =>
     prettier.format(content, { ...(await prettier.resolveConfig(filepath)), filepath }),
 });
