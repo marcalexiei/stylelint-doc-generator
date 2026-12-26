@@ -49,6 +49,7 @@ export default defineConfig(
     rules: {
       ...pluginEslintNode.configs['flat/recommended-module'].rules,
       'n/no-missing-import': 'off', // import plugin already handles this
+      'n/hashbang': ['error', { additionalExecutables: ['src/bin.ts'] }],
     },
   },
   {

@@ -41,7 +41,7 @@
   },
   "scripts": {
     "build": "tsdown",
-    "lint:publish": "attw --pack . --profile esm-only",
+    "lint:publish": "attw --pack . --profile esm-only && ./dist/bin.mjs --version",
     "test": "vitest",
     "test:plugins": "vitest run --root e2e"
   },
