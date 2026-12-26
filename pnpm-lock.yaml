@@ -262,6 +262,9 @@ importers:
       diff:
         specifier: ^9.0.0
         version: 9.0.0
+      formatly:
+        specifier: ^0.12.3
+        version: 0.12.3(@clack/prompts@1.9.0)
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: catalog:dev

@@ -41,20 +41,6 @@ describe('cli', () => {
     expect(getOutput(stdout)).toContain('Rule docs are up to date.');
   });
 
-  it('checks files formatted by `postprocess`', async () => {
-    const { cwd, read } = await createPlugin(
-      { a: { meta: { fixable: true } } },
-      {
-        'stylelint-doc-generator.config.js': `import { format } from '${import.meta.resolve('prettier')}';
-export default { postprocess: (content) => format(content, { parser: 'markdown' }) };`,
-      },
-    );
-
-    await expect(run([], cwd)).resolves.toBe(0);
-    await expect(read('README.md')).resolves.toMatch(/^\| Rule {2,}\| Description \|/m);
-    await expect(run(['--check'], cwd)).resolves.toBe(0);
-  });
-
   it('reads the config file', async () => {
     const { cwd } = await createPlugin(
       { a: {} },

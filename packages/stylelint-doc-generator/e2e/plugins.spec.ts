@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { Change } from '../src/index.js';
+import type { Change, Config } from '../src/index.js';
 import { generate } from '../src/index.js';
 import { loadRules } from '../src/load-rules.js';
 import type { Rule } from '../src/load-rules.js';
@@ -142,7 +142,9 @@ describe('published plugins', () => {
   });
 
   it.each(plugins)('documents $name', async (plugin) => {
-    const { config, ruleCount } = plugin;
+    const { ruleCount } = plugin;
+    // their formatters aren't installed
+    const config: Config = { ...plugin.config, formatter: false };
     const cwd = getPluginPath(plugin);
     const rules = await loadRules(cwd, config.plugin);
     expect(rules).toHaveLength(ruleCount);

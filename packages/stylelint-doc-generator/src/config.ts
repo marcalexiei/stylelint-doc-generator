@@ -59,12 +59,20 @@ export interface Config {
    * Return `undefined` to use the first paragraph.
    */
   description?: (rule: Rule, docs: string) => string | undefined;
-  /** Change generated files before they are written or checked, e.g. to format them. */
+  /**
+   * What to format generated files with: the project's own formatter, a given one, or nothing.
+   * @default 'auto'
+   */
+  formatter?: 'auto' | 'prettier' | 'oxfmt' | 'dprint' | 'deno' | false;
+  /** Change generated files before they are formatted, and then written or checked. */
   postprocess?: (content: string, filePath: string) => string | Promise<string>;
 }
 
 type Defaults = Required<
-  Pick<Config, 'ruleList' | 'ruleDocs' | 'format' | 'headingLevel' | 'presets' | 'notices'>
+  Pick<
+    Config,
+    'ruleList' | 'ruleDocs' | 'format' | 'headingLevel' | 'presets' | 'notices' | 'formatter'
+  >
 >;
 
 export type ResolvedConfig = Config & Defaults;
@@ -80,7 +88,17 @@ const DEFAULTS: Defaults = {
   headingLevel: 3,
   presets: [],
   notices: true,
+  formatter: 'auto',
 };
+
+const FORMATTERS: ReadonlySet<unknown> = new Set([
+  'auto',
+  'prettier',
+  'oxfmt',
+  'dprint',
+  'deno',
+  false,
+]);
 
 type Validator = [isValid: (value: unknown) => boolean, expected: string];
 
@@ -122,6 +140,10 @@ const VALIDATORS: Record<keyof Config, Validator> = {
     'an array of { title: string, emoji?: string, config: object }',
   ],
   notices: [(value): boolean => typeof value === 'boolean', 'a boolean'],
+  formatter: [
+    (value): boolean => FORMATTERS.has(value),
+    '"auto", "prettier", "oxfmt", "dprint", "deno" or false',
+  ],
   description: [isFunction, 'a function'],
   postprocess: [isFunction, 'a function'],
 };

@@ -46,7 +46,8 @@
     "test:plugins": "vitest run --root e2e"
   },
   "dependencies": {
-    "diff": "^9.0.0"
+    "diff": "^9.0.0",
+    "formatly": "^0.12.3"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:dev",

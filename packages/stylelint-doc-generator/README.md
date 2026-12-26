@@ -61,18 +61,19 @@ export default defineConfig({
 });
 ```
 
-| Option                        | Default                        | Description                               |
-| :---------------------------- | :----------------------------- | :---------------------------------------- |
-| `plugin`                      | entry point in `package.json`  | Path to the plugin                        |
-| `ruleList`                    | `'README.md'`                  | File with the rule list, `false` for none |
-| [`ruleDocs`](#ruledocs)       | `'src/rules/{name}/README.md'` | Where the rules are documented            |
-| [`format`](#format)           | `'table'`                      | `'table'` or `'list'`                     |
-| [`groups`](#groups)           | none                           | Headings to put the rules under           |
-| `headingLevel`                | `3`                            | Level of the group headings               |
-| [`presets`](#presets)         | none                           | Configs to mark rules with                |
-| `notices`                     | `true`                         | Whether to add notices to the rule docs   |
-| [`description`](#description) | none                           | Function that gets a rule's description   |
-| [`postprocess`](#postprocess) | none                           | Function that changes generated files     |
+| Option                        | Default                        | Description                                     |
+| :---------------------------- | :----------------------------- | :---------------------------------------------- |
+| `plugin`                      | entry point in `package.json`  | Path to the plugin                              |
+| `ruleList`                    | `'README.md'`                  | File with the rule list, `false` for none       |
+| [`ruleDocs`](#ruledocs)       | `'src/rules/{name}/README.md'` | Where the rules are documented                  |
+| [`format`](#format)           | `'table'`                      | `'table'` or `'list'`                           |
+| [`groups`](#groups)           | none                           | Headings to put the rules under                 |
+| `headingLevel`                | `3`                            | Level of the group headings                     |
+| [`presets`](#presets)         | none                           | Configs to mark rules with                      |
+| `notices`                     | `true`                         | Whether to add notices to the rule docs         |
+| [`description`](#description) | none                           | Function that gets a rule's description         |
+| [`formatter`](#formatter)     | `'auto'`                       | Formatter for generated files, `false` for none |
+| [`postprocess`](#postprocess) | none                           | Function that changes generated files           |
 
 ### `format`
 
@@ -147,17 +148,24 @@ export default defineConfig({
 });
 ```
 
+### `formatter`
+
+Formats the generated files the way your project does, so that your formatter has nothing left to change. By default, it finds out what you use from your config files and `package.json`, also at the root of a monorepo: [Prettier](https://prettier.io), [Oxfmt](https://oxc.rs/docs/guide/usage/formatter), [dprint](https://dprint.dev) or [deno fmt](https://docs.deno.com/runtime/reference/cli/fmt/). Files that your formatter ignores are left as they are.
+
+Name one to skip the detection (`'prettier'`, `'oxfmt'`, `'dprint'` or `'deno'`), or set it to `false` for no formatting.
+
 ### `postprocess`
 
-Changes generated files before they're written or checked. The generated Markdown isn't formatted, so if you use a formatter, call it here. For example, with [Prettier](https://prettier.io):
+Changes generated files before they're formatted. Use it for anything else you need, such as a formatter that isn't supported:
 
 ```js
-import prettier from 'prettier';
 import { defineConfig } from 'stylelint-doc-generator';
 
+import { formatMarkdown } from './scripts/format-markdown.js';
+
 export default defineConfig({
-  postprocess: async (content, filepath) =>
-    prettier.format(content, { ...(await prettier.resolveConfig(filepath)), filepath }),
+  formatter: false,
+  postprocess: async (content, filePath) => formatMarkdown(content, filePath),
 });
 ```
 
