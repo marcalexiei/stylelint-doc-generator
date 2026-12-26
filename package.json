@@ -1,0 +1,37 @@
+{
+  "name": "stylelint-doc-generator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Generate and check the rule docs of Stylelint plugins",
+  "keywords": [
+    "stylelint",
+    "stylelint-plugin",
+    "documentation",
+    "generator"
+  ],
+  "license": "MIT",
+  "author": "Marco Pasqualetti",
+  "type": "module",
+  "exports": "./src/index.js",
+  "bin": "./bin/stylelint-doc-generator.js",
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "lint": "prettier --check . && tsc",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "diff": "^9.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3"
+  }
+}
