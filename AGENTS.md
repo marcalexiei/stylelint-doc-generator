@@ -46,5 +46,6 @@ Every change to the published package needs a `.changeset/<adjective-noun-verb>.
 
 ## Code style
 
+- Keep the package's README short: one row per option, with details in the types in `config.ts`.
 - Comments say why, in one line where possible. Prefer no comment to one that restates the code.
 - Coverage thresholds in `vitest.config.ts` only go up.
