@@ -23,6 +23,8 @@ It reads your plugin's rules and writes:
 
 The list can be a table, which is the default:
 
+Key: ✅ in the Recommended config, 🔧 can be fixed automatically.
+
 | Rule                                      | Description                           | ✅  | 🔧  |
 | :---------------------------------------- | :------------------------------------ | :-: | :-: |
 | [`at-else-empty-line-before`](#rule-list) | Require an empty line before `@else`. |     | 🔧  |
@@ -97,15 +99,15 @@ Optional, in `stylelint-doc-generator.config.js` (or `.mjs`, and `.ts` or `.mts`
 ```js
 import { defineConfig } from 'stylelint-doc-generator';
 
-import recommended from './recommended.js';
-
 export default defineConfig({
   ruleDocs: 'docs/rules/{name}.md',
   groups: [
     { title: 'At-rules', rules: ['at-*'] },
     { title: 'General', rules: ['*'] },
   ],
-  presets: [{ title: 'Recommended', emoji: '✅', config: recommended }],
+  presets: [
+    { title: 'Recommended', emoji: '✅', config: { extends: 'stylelint-config-recommended-foo' } },
+  ],
 });
 ```
 

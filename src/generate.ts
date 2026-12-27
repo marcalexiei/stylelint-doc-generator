@@ -18,6 +18,7 @@ import {
   relativeLink,
   replaceRange,
 } from './markdown.js';
+import { resolvePreset } from './presets.js';
 import { createRuleList } from './rule-list.js';
 import type { DocumentedRule } from './rule-list.js';
 import { updateNotices } from './rule-notices.js';
@@ -174,7 +175,10 @@ async function updateRuleList(
       `Add these lines to ${ruleList}, where the rule list should go, or set "ruleList" to false:\n\n${createEmptyBlock(LIST_BLOCK)}`,
     );
   }
-  const list = createRuleList(documentRules(ruleDocs, config, listPath), config);
+  const presets = await Promise.all(
+    config.presets.map(async (preset) => resolvePreset(preset, cwd)),
+  );
+  const list = createRuleList(documentRules(ruleDocs, config, listPath), { ...config, presets });
   files.update(listPath, replaceRange(markdown, block, createBlock(LIST_BLOCK, list)));
 }
 
