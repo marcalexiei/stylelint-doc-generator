@@ -6,11 +6,10 @@ const STYLELINT = {
   'node_modules/stylelint/package.json': '{ "type": "module", "exports": "./index.js" }',
   'node_modules/stylelint/index.js': `export { default } from ${JSON.stringify(import.meta.resolve('stylelint'))};`,
 };
-const RECOMMENDED = 'node_modules/config-strict/node_modules/config-recommended/index.js';
 const CONFIGS = {
   'node_modules/config-strict/index.js':
     "module.exports = { extends: 'config-recommended', rules: { 'foo/b': null, 'foo/c': 'always' } };",
-  [RECOMMENDED]:
+  'node_modules/config-strict/node_modules/config-recommended/index.js':
     "module.exports = { plugins: '../../../../index.js', rules: { 'foo/a': true, 'foo/b': true } };",
 };
 const RULES = { a: {}, b: {}, c: {}, d: {} };

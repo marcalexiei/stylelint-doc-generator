@@ -54,10 +54,7 @@ interface RuleLocations {
   getFile: (rule: Rule) => string;
 }
 
-function locateRuleDocs(
-  rules: ReadonlyArray<Rule>,
-  { ruleDocs }: Pick<ResolvedConfig, 'ruleDocs'>,
-): RuleLocations {
+function locateRuleDocs(rules: ReadonlyArray<Rule>, { ruleDocs }: ResolvedConfig): RuleLocations {
   if (rules.length > 1 && !ruleDocs.includes('{name}')) {
     throw new UserError(
       `"ruleDocs" must contain "{name}", as the plugin has ${rules.length} rules. For sections of one file, use "${ruleDocs}${SECTION_SUFFIX}".`,
@@ -75,7 +72,6 @@ async function readRuleDocs(
   const { getFile, isSection } = locateRuleDocs(rules, config);
   const result: Array<RuleDocs> = [];
   const problems: Array<string> = [];
-  let hint = '';
   for (const rule of rules) {
     const file = getFile(rule);
     const filePath = path.resolve(cwd, file);
@@ -83,7 +79,6 @@ async function readRuleDocs(
     const markdown = await files.read(filePath);
     if (markdown === undefined) {
       problems.push(`"${rule.name}" has no docs: ${file} not found`);
-      hint = isSection ? '' : ', or create the missing files with --init-rule-docs';
       continue;
     }
     if (!isSection) {
@@ -103,6 +98,8 @@ async function readRuleDocs(
     }
   }
   if (problems.length > 0) {
+    // Without sections, a missing file is the only problem.
+    const hint = isSection ? '' : ', or create the missing files with --init-rule-docs';
     throw UserError.list(`Fix the rule docs${hint}:`, problems);
   }
   return result;
@@ -235,8 +232,8 @@ export async function initRuleDocs(userConfig: Config, cwd: string): Promise<Arr
   return Promise.all(
     missing.map(async (rule): Promise<Change> => {
       const filePath = path.resolve(cwd, getFile(rule));
-      const paragraphs = [`# ${rule.name}`, rule.description?.trim() ?? ''].filter(Boolean);
-      const after = await finish(`${paragraphs.join('\n\n')}\n`, filePath, { config, cwd });
+      const docs = `# ${rule.name}\n\n${rule.description?.trim() ?? ''}`.trimEnd();
+      const after = await finish(`${docs}\n`, filePath, { config, cwd });
       return { path: path.relative(cwd, filePath), before: '', after };
     }),
   );
