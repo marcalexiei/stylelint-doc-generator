@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { format, getFileInfo, resolveConfig, resolveConfigFile } from 'prettier';
 
 import type { ResolvedConfig } from './config.js';
+import { resolveFrom } from './resolve-from.js';
 import { UserError } from './user-error.js';
 
 interface Prettier {
@@ -29,14 +30,6 @@ type Format = (
 ) => Promise<string | undefined> | string | undefined;
 
 const OXFMT_CONFIG = /^(?:\.oxfmtrc\.jsonc?|oxfmt\.config\.[cm]?[jt]s)$/;
-
-function resolveFrom(cwd: string, id: string): string | undefined {
-  try {
-    return createRequire(path.join(cwd, 'package.json')).resolve(id);
-  } catch {
-    return undefined;
-  }
-}
 
 function findFolder(cwd: string, fileName: RegExp): string | undefined {
   if (readdirSync(cwd).some((name) => fileName.test(name))) {

@@ -17,8 +17,8 @@ export interface ConfigPreset {
   title: string;
   /** The same mark in tables. */
   emoji?: string;
-  /** The Stylelint config itself. */
-  config: { rules?: object };
+  /** A Stylelint config, such as `{ extends: 'stylelint-config-foo' }`. */
+  config: { extends?: string | object | Array<string | object>; rules?: object };
 }
 
 export interface Config {
