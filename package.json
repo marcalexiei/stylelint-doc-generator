@@ -1,6 +1,6 @@
 {
   "name": "stylelint-doc-generator",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Generate and check the rule docs of Stylelint plugins",
   "keywords": [
     "docs",
