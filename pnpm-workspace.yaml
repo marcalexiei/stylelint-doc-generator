@@ -1,13 +1,11 @@
 allowBuilds:
   # postinstall places the platform binary; without it `pnpm exec` fails
   lefthook: true
-  unrs-resolver: true
 
 trustPolicy: no-downgrade
 minimumReleaseAge: 1440
 
 dedupePeers: true
-dedupePeerDependents: true
 minimumReleaseAgeExclude:
   - '@marcalexiei/*'
 
@@ -15,3 +13,10 @@ autoDedupe: true
 
 lockfile:
   includeResolutionSettings: true
+
+# Drop entries whose package has left the lockfile.
+minimumReleaseAgeExcludePrune: true
+trustPolicyExcludePrune: true
+permissions:
+  unused: prune
+  rules: {}
