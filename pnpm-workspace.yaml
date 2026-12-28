@@ -22,7 +22,6 @@ engineStrict: false # CI also tests Node 20, which some dev dependencies reject
 
 saveExact: true
 
-dedupePeers: true
 # Keep the lockfile deduped on every install, without a separate `pnpm dedupe`
 autoDedupe: true
 # Without it, a non-frozen install cannot tell the lockfile was deduped, and resolves it again.
