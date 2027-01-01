@@ -55,7 +55,7 @@ jobs:
       # Tags the commit each package was built from, not HEAD.
       - name: Tag the approved versions
         id: tag
-        uses: marcalexiei/github-actions/changeset-tag-approved-releases@0fd05072642e9e5a0048c3ea46a678481ef4d847 # v5.1.0
+        uses: marcalexiei/github-actions/changeset-tag-approved-releases@2da50632093fbf456315687e846b3525fd7c355e # v5.3.0
         with:
           token: ${{ steps.release-helper.outputs.token }}
           dry-run: ${{ inputs.dry-run }}
