@@ -201,16 +201,9 @@ async function updateRuleDocs(
   files.update(filePath, replaceRange(markdown, range, updateNotices(docs, rule)));
 }
 
-async function postprocess(
-  markdown: string,
-  filePath: string,
-  config: ResolvedConfig,
-): Promise<string> {
-  const result: unknown = config.postprocess
-    ? await config.postprocess(markdown, filePath)
-    : markdown;
+function checkText(option: 'formatter' | 'postprocess', result: unknown): string {
   if (typeof result !== 'string') {
-    throw new UserError('"postprocess" must return a string');
+    throw new UserError(`"${option}" must return a string`);
   }
   return result;
 }
@@ -219,10 +212,15 @@ async function postprocess(
 async function finish(
   markdown: string,
   filePath: string,
-  { config, cwd }: Pick<Context, 'config' | 'cwd'>,
+  { config: { formatter, postprocess }, cwd }: Pick<Context, 'config' | 'cwd'>,
 ): Promise<string> {
-  const processed = await postprocess(markdown, filePath, config);
-  const formatted = await formatFile(processed, filePath, { cwd, formatter: config.formatter });
+  const content = postprocess
+    ? checkText('postprocess', await postprocess(markdown, filePath))
+    : markdown;
+  const formatted =
+    typeof formatter === 'function'
+      ? checkText('formatter', await formatter(content, filePath))
+      : await formatFile(content, filePath, { cwd, formatter });
   return formatted.replaceAll('\r\n', '\n');
 }
 

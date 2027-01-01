@@ -21,6 +21,8 @@ export interface ConfigPreset {
   config: { extends?: string | object | Array<string | object>; rules?: object };
 }
 
+export type Transform = (content: string, filePath: string) => string | Promise<string>;
+
 export interface Config {
   /**
    * Path to the plugin.
@@ -59,12 +61,12 @@ export interface Config {
   description?: (rule: Rule, docs: string) => string | undefined;
   /**
    * `'auto'` formats generated files with Prettier or Oxfmt if the project has a config for it,
-   * and naming one does without a config too. Use `postprocess` for any other formatter.
+   * and naming one does without a config too. Use a function for any other formatter.
    * @default 'auto'
    */
-  formatter?: 'auto' | 'prettier' | 'oxfmt' | false;
-  /** Change generated files before they are formatted, and then written or checked. */
-  postprocess?: (content: string, filePath: string) => string | Promise<string>;
+  formatter?: 'auto' | 'prettier' | 'oxfmt' | Transform | false;
+  /** Change the content of generated files, before they are formatted. */
+  postprocess?: Transform;
 }
 
 type Defaults = Required<
@@ -126,8 +128,11 @@ const VALIDATORS: Record<keyof Config, Validator> = {
   ],
   notices: [(value): boolean => typeof value === 'boolean', 'a boolean'],
   formatter: [
-    (value): boolean => value === false || ['auto', 'prettier', 'oxfmt'].includes(value as string),
-    '"auto", "prettier", "oxfmt" or false',
+    (value): boolean =>
+      value === false ||
+      isFunction(value) ||
+      ['auto', 'prettier', 'oxfmt'].includes(value as string),
+    '"auto", "prettier", "oxfmt", a function or false',
   ],
   description: [isFunction, 'a function'],
   postprocess: [isFunction, 'a function'],

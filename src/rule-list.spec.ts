@@ -217,7 +217,11 @@ describe('descriptions', () => {
     await expect(plugin.generate({ description: () => 42 })).rejects.toThrow("isn't a string");
     // @ts-expect-error -- a mistake in a JavaScript config
     await expect(plugin.generate({ postprocess: () => 42 })).rejects.toThrow(
-      'must return a string',
+      '"postprocess" must return a string',
+    );
+    // @ts-expect-error -- a mistake in a JavaScript config
+    await expect(plugin.generate({ formatter: () => 42 })).rejects.toThrow(
+      '"formatter" must return a string',
     );
   });
 

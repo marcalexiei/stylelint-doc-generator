@@ -111,18 +111,18 @@ export default defineConfig({
 });
 ```
 
-| Option                              | Default                        | Description                                                                                |
-| :---------------------------------- | :----------------------------- | :----------------------------------------------------------------------------------------- |
-| `plugin`                            | entry point in `package.json`  | Path to the plugin                                                                         |
-| `ruleListPath`                      | `'README.md'`                  | File with the rule list, `false` for none                                                  |
-| `ruleListFormat`                    | `'table'`                      | `'table'` or `'list'`                                                                      |
-| [`ruleListGroups`](#rulelistgroups) | none                           | Headings to put the rules under                                                            |
-| [`ruleDocsPath`](#ruledocspath)     | `'src/rules/{name}/README.md'` | Where the rules are documented                                                             |
-| `presets`                           | none                           | Stylelint configs to mark rules with                                                       |
-| `notices`                           | `true`                         | Whether to add notices to the rule docs                                                    |
-| `description`                       | none                           | `(rule, docs) => string`, to get descriptions from elsewhere                               |
-| [`formatter`](#formatter)           | `'auto'`                       | `'auto'`, `'prettier'`, `'oxfmt'` or `false`                                               |
-| [`postprocess`](#formatter)         | none                           | `(content, filePath) => string`, to change files before they're formatted; it can be async |
+| Option                                      | Default                        | Description                                                                   |
+| :------------------------------------------ | :----------------------------- | :---------------------------------------------------------------------------- |
+| `plugin`                                    | entry point in `package.json`  | Path to the plugin                                                            |
+| `ruleListPath`                              | `'README.md'`                  | File with the rule list, `false` for none                                     |
+| `ruleListFormat`                            | `'table'`                      | `'table'` or `'list'`                                                         |
+| [`ruleListGroups`](#rulelistgroups)         | none                           | Headings to put the rules under                                               |
+| [`ruleDocsPath`](#ruledocspath)             | `'src/rules/{name}/README.md'` | Where the rules are documented                                                |
+| `presets`                                   | none                           | Stylelint configs to mark rules with                                          |
+| `notices`                                   | `true`                         | Whether to add notices to the rule docs                                       |
+| `description`                               | none                           | `(rule, docs) => string`, to get descriptions from elsewhere                  |
+| [`formatter`](#formatter-and-postprocess)   | `'auto'`                       | `'auto'`, `'prettier'`, `'oxfmt'`, `(content, filePath) => string` or `false` |
+| [`postprocess`](#formatter-and-postprocess) | none                           | `(content, filePath) => string`, to change the content of generated files     |
 
 ### `ruleListGroups`
 
@@ -144,11 +144,11 @@ Every rule needs a group, and every pattern has to match a rule. This way, a new
 
 If a single rule is documented in the file that would hold the rule list, set `ruleListPath` to `false`.
 
-### `formatter`
+### `formatter` and `postprocess`
 
 With `'auto'`, generated files are formatted with your project's own Prettier or Oxfmt, if it's installed and has a config file. Files that it ignores are left alone. Name one to use it without a config file.
 
-For any other formatter, use `postprocess`:
+For any other formatter, use a function. To change the content rather than its style, use `postprocess`, which runs first:
 
 ```js
 import { defineConfig } from 'stylelint-doc-generator';
@@ -156,10 +156,12 @@ import { defineConfig } from 'stylelint-doc-generator';
 import { formatMarkdown } from './scripts/format-markdown.js';
 
 export default defineConfig({
-  formatter: false,
-  postprocess: (content, filePath) => formatMarkdown(content, filePath),
+  postprocess: (content) => content.replaceAll('./docs/', 'https://example.com/'),
+  formatter: (content, filePath) => formatMarkdown(content, filePath),
 });
 ```
+
+Both get the whole file, and can be async.
 
 ## Credits
 
