@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import type { format, getFileInfo, resolveConfig, resolveConfigFile } from 'prettier';
 
-import type { ResolvedConfig } from './config.js';
+import type { ResolvedConfig, Transform } from './config.js';
 import { resolveFrom } from './resolve-from.js';
 import { UserError } from './user-error.js';
 
@@ -83,7 +83,7 @@ const FORMATTERS = { prettier: formatWithPrettier, oxfmt: formatWithOxfmt };
 export async function formatFile(
   text: string,
   filePath: string,
-  { cwd, formatter }: { cwd: string; formatter: ResolvedConfig['formatter'] },
+  { cwd, formatter }: { cwd: string; formatter: Exclude<ResolvedConfig['formatter'], Transform> },
 ): Promise<string> {
   if (!formatter) {
     return text;

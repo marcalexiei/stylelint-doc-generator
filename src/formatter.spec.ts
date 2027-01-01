@@ -48,6 +48,17 @@ describe('formatter', () => {
       /\n- b\n$/,
     );
   });
+
+  it('can be a function, which replaces the others', async () => {
+    const plugin = await createPlugin({ a: {} }, { ...PRETTIER, '.prettierrc': '{}' });
+    const content = await plugin.generateFile('README.md', {
+      postprocess: addBullet,
+      formatter: (text, filePath) => `${text}* ${path.basename(filePath)}\n`,
+    });
+
+    expect(content).toMatch(COMPACT);
+    expect(content).toMatch(/\n\* b\n\* README\.md\n$/);
+  });
 });
 
 describe.each(FORMATTERS)('formatter: %s', (formatter, installed, configFile) => {

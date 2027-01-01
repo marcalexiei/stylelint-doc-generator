@@ -54,7 +54,7 @@ function groupRules(
     }
   }
   if (problems.length > 0) {
-    throw UserError.list('Fix "groups" in the config:', problems);
+    throw UserError.list('Fix "ruleListGroups" in the config:', problems);
   }
   return result.filter((group) => group.rules.length > 0);
 }
@@ -107,7 +107,8 @@ function toTable(rules: ReadonlyArray<DocumentedRule>, marks: ReadonlyArray<Mark
 
 export function createRuleList(
   rules: ReadonlyArray<DocumentedRule>,
-  { format, groups, headingLevel, presets }: ResolvedConfig,
+  { presets, ruleListFormat: format, ruleListGroups: groups }: ResolvedConfig,
+  headingLevel: number,
 ): string {
   // Leave out table columns nothing uses.
   const marks = createMarks(presets).filter((mark) => rules.some((rule) => mark.applies(rule)));

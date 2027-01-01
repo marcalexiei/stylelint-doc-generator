@@ -21,6 +21,8 @@ export interface ConfigPreset {
   config: { extends?: string | object | Array<string | object>; rules?: object };
 }
 
+export type Transform = (content: string, filePath: string) => string | Promise<string>;
+
 export interface Config {
   /**
    * Path to the plugin.
@@ -31,22 +33,20 @@ export interface Config {
    * File that holds the rule list, or `false` for no list.
    * @default 'README.md'
    */
-  ruleList?: string | false;
+  ruleListPath?: string | false;
   /**
    * Where rules are documented: a file each (`docs/{name}.md`),
    * a section each (`README.md#{name}`), or one file for a plugin with one rule (`README.md`).
    * @default 'src/rules/{name}/README.md'
    */
-  ruleDocs?: string;
+  ruleDocsPath?: string;
   /** @default 'table' */
-  format?: 'list' | 'table';
+  ruleListFormat?: 'list' | 'table';
   /**
-   * Level of the group headings.
-   * @default 3
+   * Headings to put the rules under.
+   * @default no groups
    */
-  headingLevel?: number;
-  /** @default no groups */
-  groups?: Array<ConfigGroup>;
+  ruleListGroups?: Array<ConfigGroup>;
   /** Stylelint configs to mark rules with. */
   presets?: Array<ConfigPreset>;
   /**
@@ -61,18 +61,18 @@ export interface Config {
   description?: (rule: Rule, docs: string) => string | undefined;
   /**
    * `'auto'` formats generated files with Prettier or Oxfmt if the project has a config for it,
-   * and naming one does without a config too. Use `postprocess` for any other formatter.
+   * and naming one does without a config too. Use a function for any other formatter.
    * @default 'auto'
    */
-  formatter?: 'auto' | 'prettier' | 'oxfmt' | false;
-  /** Change generated files before they are formatted, and then written or checked. */
-  postprocess?: (content: string, filePath: string) => string | Promise<string>;
+  formatter?: 'auto' | 'prettier' | 'oxfmt' | Transform | false;
+  /** Change the content of generated files, before they are formatted. */
+  postprocess?: Transform;
 }
 
 type Defaults = Required<
   Pick<
     Config,
-    'ruleList' | 'ruleDocs' | 'format' | 'headingLevel' | 'presets' | 'notices' | 'formatter'
+    'ruleListPath' | 'ruleDocsPath' | 'ruleListFormat' | 'presets' | 'notices' | 'formatter'
   >
 >;
 
@@ -83,10 +83,9 @@ const CONFIG_FILES = ['js', 'mjs', 'ts', 'mts'].map(
 );
 
 const DEFAULTS: Defaults = {
-  ruleList: 'README.md',
-  ruleDocs: 'src/rules/{name}/README.md',
-  format: 'table',
-  headingLevel: 3,
+  ruleListPath: 'README.md',
+  ruleDocsPath: 'src/rules/{name}/README.md',
+  ruleListFormat: 'table',
   presets: [],
   notices: true,
   formatter: 'auto',
@@ -103,14 +102,10 @@ const isArrayOf = (value: unknown, isValid: (item: unknown) => boolean): boolean
 
 const VALIDATORS: Record<keyof Config, Validator> = {
   plugin: [isText, 'a path'],
-  ruleList: [(value): boolean => value === false || isText(value), 'a path or false'],
-  ruleDocs: [isText, 'a path'],
-  format: [(value): boolean => value === 'list' || value === 'table', '"list" or "table"'],
-  headingLevel: [
-    (value): boolean => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 6,
-    'an integer from 1 to 6',
-  ],
-  groups: [
+  ruleListPath: [(value): boolean => value === false || isText(value), 'a path or false'],
+  ruleDocsPath: [isText, 'a path'],
+  ruleListFormat: [(value): boolean => value === 'list' || value === 'table', '"list" or "table"'],
+  ruleListGroups: [
     (value): boolean =>
       isArrayOf(
         value,
@@ -133,8 +128,11 @@ const VALIDATORS: Record<keyof Config, Validator> = {
   ],
   notices: [(value): boolean => typeof value === 'boolean', 'a boolean'],
   formatter: [
-    (value): boolean => value === false || ['auto', 'prettier', 'oxfmt'].includes(value as string),
-    '"auto", "prettier", "oxfmt" or false',
+    (value): boolean =>
+      value === false ||
+      isFunction(value) ||
+      ['auto', 'prettier', 'oxfmt'].includes(value as string),
+    '"auto", "prettier", "oxfmt", a function or false',
   ],
   description: [isFunction, 'a function'],
   postprocess: [isFunction, 'a function'],

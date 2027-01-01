@@ -18,7 +18,7 @@ describe('rule notices', () => {
   it('adds a notice to docs without a paragraph', async () => {
     const plugin = await createPlugin({ a: { meta: { fixable: true }, docs: '# a\n' } });
 
-    await expect(plugin.generateFile(FILE, { ruleList: false })).resolves.toBe(
+    await expect(plugin.generateFile(FILE, { ruleListPath: false })).resolves.toBe(
       `# a\n\n${FIXABLE_NOTICE}\n`,
     );
   });

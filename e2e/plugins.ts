@@ -11,7 +11,7 @@ export interface PluginCase {
   config: Config;
 }
 
-const singleRule: Config = { ruleList: false, ruleDocs: 'README.md' };
+const singleRule: Config = { ruleListPath: false, ruleDocsPath: 'README.md' };
 
 // Up to the end of the sentence or paragraph.
 const purposePattern = /\*\*Enable this rule to:\*\* (?<summary>.+?)(?:\.\s|\n\n)/s;
@@ -35,8 +35,8 @@ export const plugins: Array<PluginCase> = [
     repo: 'stylelint-scss/stylelint-scss#4ade329508b399432c3d4cdd3f478dc469cbd17e',
     list: { after: '## List of rules\n', before: '\n## ' },
     config: {
-      format: 'list',
-      groups: [
+      ruleListFormat: 'list',
+      ruleListGroups: [
         { title: '`@`-each', rules: ['at-each-*'] },
         { title: '`@`-else', rules: ['at-else-*'] },
         { title: '`@`-extend', rules: ['at-extend-*'] },
@@ -74,11 +74,10 @@ export const plugins: Array<PluginCase> = [
     repo: 'stylelint-stylistic/stylelint-stylistic#60f74458319ad8610ebb372127ed24f02e947377',
     list: { file: 'docs/user-guide/rules.md', after: '<RulesTable>\n', before: '</RulesTable>' },
     config: {
-      ruleList: 'docs/user-guide/rules.md',
-      ruleDocs: 'lib/rules/{name}/README.md',
-      format: 'list',
-      headingLevel: 2,
-      groups: [
+      ruleListPath: 'docs/user-guide/rules.md',
+      ruleDocsPath: 'lib/rules/{name}/README.md',
+      ruleListFormat: 'list',
+      ruleListGroups: [
         { title: 'Color', rules: ['color-*'] },
         { title: 'Function', rules: ['function-*'] },
         { title: 'Number', rules: ['number-*'] },
@@ -106,7 +105,7 @@ export const plugins: Array<PluginCase> = [
     version: '9.0.0',
     ruleCount: 4,
     list: { after: '## Rules\n', before: '\n## Autofixing' },
-    config: { format: 'list', ruleDocs: 'rules/{name}/README.md' },
+    config: { ruleListFormat: 'list', ruleDocsPath: 'rules/{name}/README.md' },
   },
   {
     name: '@double-great/stylelint-a11y',
@@ -136,8 +135,8 @@ export const plugins: Array<PluginCase> = [
     list: { file: 'docs/user-guide/rules.md', after: '## Avoid errors\n' },
     config: {
       plugin: 'lib/rules/index.mjs',
-      ruleList: 'docs/user-guide/rules.md',
-      ruleDocs: 'lib/rules/{name}/README.md',
+      ruleListPath: 'docs/user-guide/rules.md',
+      ruleDocsPath: 'lib/rules/{name}/README.md',
     },
   },
 
@@ -147,21 +146,21 @@ export const plugins: Array<PluginCase> = [
     version: '2.10.1',
     ruleCount: 21,
     list: { after: 'toggled on and off as needed.\n', before: '\n---' },
-    config: { ruleDocs: 'README.md#{name}', description: describeByPurpose },
+    config: { ruleDocsPath: 'README.md#{name}', description: describeByPurpose },
   },
   {
     name: 'stylelint-plugin-logical-css',
     version: '2.1.1',
     ruleCount: 3,
     list: { after: 'toggled on and off as needed.\n', before: '\n---' },
-    config: { ruleDocs: 'README.md#{name}', description: describeByPurpose },
+    config: { ruleDocsPath: 'README.md#{name}', description: describeByPurpose },
   },
   {
     name: 'stylelint-plugin-carbon-tokens',
     version: '5.1.0',
     ruleCount: 7,
     list: { after: 'production-ready:\n', before: '\n### ' },
-    config: { ruleDocs: 'README.md#{name}' },
+    config: { ruleDocsPath: 'README.md#{name}' },
   },
 
   // One rule, documented in the README

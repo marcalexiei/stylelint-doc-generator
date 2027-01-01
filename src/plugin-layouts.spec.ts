@@ -24,7 +24,7 @@ describe('plugin entry points', () => {
       { 'package.json': JSON.stringify({ type: 'module', ...fields }) },
     );
 
-    await expect(plugin.generateList({ format: 'list' })).resolves.toBe(LIST);
+    await expect(plugin.generateList({ ruleListFormat: 'list' })).resolves.toBe(LIST);
   });
 
   it.each([
@@ -42,7 +42,7 @@ describe('plugin entry points', () => {
   ])('loads %s', async (_name, content) => {
     const plugin = await createPlugin({ a: {} }, { 'index.js': content });
 
-    await expect(plugin.generateList({ format: 'list' })).resolves.toBe(LIST);
+    await expect(plugin.generateList({ ruleListFormat: 'list' })).resolves.toBe(LIST);
   });
 });
 
@@ -75,7 +75,7 @@ Disallow b.
     const plugin = await createPlugin(rules, { 'README.md': readme });
 
     await expect(
-      plugin.generateList({ format: 'list', ruleDocs: 'README.md#{name}' }),
+      plugin.generateList({ ruleListFormat: 'list', ruleDocsPath: 'README.md#{name}' }),
     ).resolves.toBe(
       '- [`no-a`](#foono-a): Disallow a. See [options](#options) (Autofixable).\n- [`no-b`](#no-b): Disallow b (Autofixable).',
     );
@@ -85,7 +85,7 @@ Disallow b.
     const plugin = await createPlugin(rules, { 'docs/rules.md': readme });
 
     await expect(
-      plugin.generateList({ format: 'list', ruleDocs: 'docs/rules.md#{name}' }),
+      plugin.generateList({ ruleListFormat: 'list', ruleDocsPath: 'docs/rules.md#{name}' }),
     ).resolves.toContain(
       '- [`no-a`](./docs/rules.md#foono-a): Disallow a. See [options](./docs/rules.md#options) (Autofixable).',
     );
@@ -93,7 +93,7 @@ Disallow b.
 
   it('adds notices to each section', async () => {
     const plugin = await createPlugin(rules, { 'README.md': readme });
-    const content = await plugin.generateFile('README.md', { ruleDocs: 'README.md#{name}' });
+    const content = await plugin.generateFile('README.md', { ruleDocsPath: 'README.md#{name}' });
 
     expect(content).toContain(`See [options](#options).\n\n${FIXABLE_NOTICE}\n\n#### Options`);
     expect(content).toContain(`\nDisallow b.\n\n${FIXABLE_NOTICE}\n\n## License\n`);
@@ -106,7 +106,7 @@ Disallow b.
         'README.md': `# foo\n\n${LIST_MARKERS}\n\n## Options\n\nGlobal.\n\n### foo/options\n\nDisallow options.\n\n### foo options\n`,
       },
     );
-    const content = await plugin.generateFile('README.md', { ruleDocs: 'README.md#{name}' });
+    const content = await plugin.generateFile('README.md', { ruleDocsPath: 'README.md#{name}' });
 
     expect(content).toContain('(#foooptions) | Disallow options.');
     expect(content).toContain(`Disallow options.\n\n${FIXABLE_NOTICE}`);
@@ -118,7 +118,7 @@ Disallow b.
       { 'docs.md': '# no a\n\n## no-a\n\nDisallow a.\n' },
     );
 
-    await expect(plugin.generateList({ ruleDocs: 'docs.md#{name}' })).resolves.toContain(
+    await expect(plugin.generateList({ ruleDocsPath: 'docs.md#{name}' })).resolves.toContain(
       '(./docs.md#no-a-1)',
     );
   });
@@ -126,7 +126,7 @@ Disallow b.
   it('rejects ambiguous headings', async () => {
     const plugin = await createPlugin({ 'no-a': {} }, { 'docs.md': '## No A\n\n## No a\n' });
 
-    await expect(plugin.generate({ ruleDocs: 'docs.md#{name}' })).rejects.toThrow(
+    await expect(plugin.generate({ ruleDocsPath: 'docs.md#{name}' })).rejects.toThrow(
       '"no-a" has several headings in docs.md',
     );
   });
@@ -134,14 +134,14 @@ Disallow b.
   it('reports rules without a section', async () => {
     const plugin = await createPlugin({ ...rules, 'no-c': {} }, { 'README.md': readme });
 
-    await expect(plugin.generate({ ruleDocs: 'README.md#{name}' })).rejects.toThrow(
+    await expect(plugin.generate({ ruleDocsPath: 'README.md#{name}' })).rejects.toThrow(
       '"no-c" has no docs: no heading for it in README.md',
     );
   });
 });
 
 describe('plugins with one rule', () => {
-  const config = { ruleDocs: 'README.md', ruleList: false } as const;
+  const config = { ruleDocsPath: 'README.md', ruleListPath: false } as const;
 
   it('needs no list', async () => {
     const plugin = await createPlugin(
@@ -184,22 +184,26 @@ describe('setup mistakes', () => {
   it.each([
     [
       'a file without markers',
-      { ruleList: 'EMPTY.md' },
-      `set "ruleList" to false:\n\n${LIST_MARKERS}`,
+      { ruleListPath: 'EMPTY.md' },
+      `set "ruleListPath" to false:\n\n${LIST_MARKERS}`,
     ],
-    ['a missing list file', { ruleList: 'x.md' }, 'File not found: x.md'],
-    ['missing rule docs', { ruleDocs: 'docs/{name}.md' }, '"a" has no docs: docs/a.md not found'],
+    ['a missing list file', { ruleListPath: 'x.md' }, 'File not found: x.md'],
+    [
+      'missing rule docs',
+      { ruleDocsPath: 'docs/{name}.md' },
+      '"a" has no docs: docs/a.md not found',
+    ],
     [
       'the list and the docs in one file',
-      { ruleDocs: 'README.md' },
-      'README.md is both the "ruleList" and the "ruleDocs"',
+      { ruleDocsPath: 'README.md' },
+      'README.md is both the "ruleListPath" and the "ruleDocsPath"',
     ],
-    ['a marker without its end', { ruleList: 'OPEN.md' }, 'Add the end marker of "<!-- begin'],
+    ['a marker without its end', { ruleListPath: 'OPEN.md' }, 'Add the end marker of "<!-- begin'],
     ['a missing plugin', { plugin: 'x.js' }, 'Build it first'],
     ['something else than a plugin', { plugin: 'bad.js' }, 'must export a Stylelint plugin'],
     ['rules with the same name', { plugin: 'mixed.js' }, '"foo/a" and "foo/b/a" share a name'],
-    ['an invalid option', { headingLevel: 7 }, '"headingLevel" must be an integer from 1 to 6'],
-    ['an unknown option', { headingLevels: 2 }, 'unknown option "headingLevels"'],
+    ['an invalid option', { notices: 'no' }, '"notices" must be a boolean'],
+    ['an unknown option', { notice: true }, 'unknown option "notice"'],
   ])('explains %s', async (_name, config, message) => {
     const plugin = await createPlugin(
       { a: {} },
