@@ -30,7 +30,7 @@ Key: ✅ in the Recommended config, 🔧 can be fixed automatically.
 | [`at-else-empty-line-before`](#rule-list) | Require an empty line before `@else`. |     | 🔧  |
 | [`at-if-no-null`](#rule-list)             | Disallow `null` in `@if` statements.  | ✅  |     |
 
-Or a list, with [`format: 'list'`](#config):
+Or a list, with [`ruleListFormat: 'list'`](#config):
 
 - [`at-else-empty-line-before`](#rule-list): Require an empty line before `@else` (Autofixable).
 - [`at-if-no-null`](#rule-list): Disallow `null` in `@if` statements (Recommended).
@@ -100,8 +100,8 @@ Optional, in `stylelint-doc-generator.config.js` (or `.mjs`, and `.ts` or `.mts`
 import { defineConfig } from 'stylelint-doc-generator';
 
 export default defineConfig({
-  ruleDocs: 'docs/rules/{name}.md',
-  groups: [
+  ruleDocsPath: 'docs/rules/{name}.md',
+  ruleListGroups: [
     { title: 'At-rules', rules: ['at-*'] },
     { title: 'General', rules: ['*'] },
   ],
@@ -111,21 +111,28 @@ export default defineConfig({
 });
 ```
 
-| Option                      | Default                        | Description                                                                                |
-| :-------------------------- | :----------------------------- | :----------------------------------------------------------------------------------------- |
-| `plugin`                    | entry point in `package.json`  | Path to the plugin                                                                         |
-| `ruleList`                  | `'README.md'`                  | File with the rule list, `false` for none                                                  |
-| [`ruleDocs`](#ruledocs)     | `'src/rules/{name}/README.md'` | Where the rules are documented                                                             |
-| `format`                    | `'table'`                      | `'table'` or `'list'`                                                                      |
-| [`groups`](#groups)         | none                           | Headings to put the rules under                                                            |
-| `headingLevel`              | `3`                            | Level of the group headings                                                                |
-| `presets`                   | none                           | Stylelint configs to mark rules with                                                       |
-| `notices`                   | `true`                         | Whether to add notices to the rule docs                                                    |
-| `description`               | none                           | `(rule, docs) => string`, to get descriptions from elsewhere                               |
-| [`formatter`](#formatter)   | `'auto'`                       | `'auto'`, `'prettier'`, `'oxfmt'` or `false`                                               |
-| [`postprocess`](#formatter) | none                           | `(content, filePath) => string`, to change files before they're formatted; it can be async |
+| Option                              | Default                        | Description                                                                                |
+| :---------------------------------- | :----------------------------- | :----------------------------------------------------------------------------------------- |
+| `plugin`                            | entry point in `package.json`  | Path to the plugin                                                                         |
+| `ruleListPath`                      | `'README.md'`                  | File with the rule list, `false` for none                                                  |
+| `ruleListFormat`                    | `'table'`                      | `'table'` or `'list'`                                                                      |
+| [`ruleListGroups`](#rulelistgroups) | none                           | Headings to put the rules under                                                            |
+| [`ruleDocsPath`](#ruledocspath)     | `'src/rules/{name}/README.md'` | Where the rules are documented                                                             |
+| `presets`                           | none                           | Stylelint configs to mark rules with                                                       |
+| `notices`                           | `true`                         | Whether to add notices to the rule docs                                                    |
+| `description`                       | none                           | `(rule, docs) => string`, to get descriptions from elsewhere                               |
+| [`formatter`](#formatter)           | `'auto'`                       | `'auto'`, `'prettier'`, `'oxfmt'` or `false`                                               |
+| [`postprocess`](#formatter)         | none                           | `(content, filePath) => string`, to change files before they're formatted; it can be async |
 
-### `ruleDocs`
+### `ruleListGroups`
+
+Each group has a `title` and the names of its `rules`. The titles go one level below the heading above the list, so `###` under `## Rules`.
+
+`*` matches anything. If several patterns match a rule, the most specific one wins, so `declaration-block-*` wins over `declaration-*`.
+
+Every rule needs a group, and every pattern has to match a rule. This way, a new rule can't be left out by mistake.
+
+### `ruleDocsPath`
 
 `{name}` is the rule's name without the plugin's namespace.
 
@@ -135,13 +142,7 @@ export default defineConfig({
 | A section per rule          | `'README.md#{name}'`     |
 | A plugin with a single rule | `'README.md'`            |
 
-If a single rule is documented in the file that would hold the rule list, set `ruleList` to `false`.
-
-### `groups`
-
-`*` matches anything. If several patterns match a rule, the most specific one wins, so `declaration-block-*` wins over `declaration-*`.
-
-Every rule needs a group, and every pattern has to match a rule. This way, a new rule can't be left out by mistake.
+If a single rule is documented in the file that would hold the rule list, set `ruleListPath` to `false`.
 
 ### `formatter`
 

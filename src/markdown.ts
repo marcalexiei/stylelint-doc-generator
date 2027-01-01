@@ -81,6 +81,10 @@ function findHeadings(markdown: string): Array<Heading> {
   ].toSorted((left, right) => left.start - right.start);
 }
 
+/** Get the level for headings at the end of the text, one below its last heading. */
+export const getNextLevel = (markdown: string): number =>
+  Math.min((findHeadings(markdown).at(-1)?.level ?? 0) + 1, 6);
+
 const toPlainText = (heading: string): string =>
   heading.replaceAll(LINK, '$<label>').replaceAll('`', '').trim();
 

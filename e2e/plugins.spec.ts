@@ -82,7 +82,7 @@ async function addMarkers(plugin: PluginCase): Promise<void> {
     throw new Error(`${plugin.name}: rule list not found`);
   }
   await writeFile(file, `${markdown.slice(0, start)}\n${LIST_MARKERS}${markdown.slice(end)}`);
-  if (plugin.config.groups) {
+  if (plugin.config.ruleListGroups) {
     handwrittenGroups.set(plugin.name, findGroups(markdown.slice(start, end)));
   }
 }

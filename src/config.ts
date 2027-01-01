@@ -31,22 +31,20 @@ export interface Config {
    * File that holds the rule list, or `false` for no list.
    * @default 'README.md'
    */
-  ruleList?: string | false;
+  ruleListPath?: string | false;
   /**
    * Where rules are documented: a file each (`docs/{name}.md`),
    * a section each (`README.md#{name}`), or one file for a plugin with one rule (`README.md`).
    * @default 'src/rules/{name}/README.md'
    */
-  ruleDocs?: string;
+  ruleDocsPath?: string;
   /** @default 'table' */
-  format?: 'list' | 'table';
+  ruleListFormat?: 'list' | 'table';
   /**
-   * Level of the group headings.
-   * @default 3
+   * Headings to put the rules under.
+   * @default no groups
    */
-  headingLevel?: number;
-  /** @default no groups */
-  groups?: Array<ConfigGroup>;
+  ruleListGroups?: Array<ConfigGroup>;
   /** Stylelint configs to mark rules with. */
   presets?: Array<ConfigPreset>;
   /**
@@ -72,7 +70,7 @@ export interface Config {
 type Defaults = Required<
   Pick<
     Config,
-    'ruleList' | 'ruleDocs' | 'format' | 'headingLevel' | 'presets' | 'notices' | 'formatter'
+    'ruleListPath' | 'ruleDocsPath' | 'ruleListFormat' | 'presets' | 'notices' | 'formatter'
   >
 >;
 
@@ -83,10 +81,9 @@ const CONFIG_FILES = ['js', 'mjs', 'ts', 'mts'].map(
 );
 
 const DEFAULTS: Defaults = {
-  ruleList: 'README.md',
-  ruleDocs: 'src/rules/{name}/README.md',
-  format: 'table',
-  headingLevel: 3,
+  ruleListPath: 'README.md',
+  ruleDocsPath: 'src/rules/{name}/README.md',
+  ruleListFormat: 'table',
   presets: [],
   notices: true,
   formatter: 'auto',
@@ -103,14 +100,10 @@ const isArrayOf = (value: unknown, isValid: (item: unknown) => boolean): boolean
 
 const VALIDATORS: Record<keyof Config, Validator> = {
   plugin: [isText, 'a path'],
-  ruleList: [(value): boolean => value === false || isText(value), 'a path or false'],
-  ruleDocs: [isText, 'a path'],
-  format: [(value): boolean => value === 'list' || value === 'table', '"list" or "table"'],
-  headingLevel: [
-    (value): boolean => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 6,
-    'an integer from 1 to 6',
-  ],
-  groups: [
+  ruleListPath: [(value): boolean => value === false || isText(value), 'a path or false'],
+  ruleDocsPath: [isText, 'a path'],
+  ruleListFormat: [(value): boolean => value === 'list' || value === 'table', '"list" or "table"'],
+  ruleListGroups: [
     (value): boolean =>
       isArrayOf(
         value,

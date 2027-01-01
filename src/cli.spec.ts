@@ -45,8 +45,8 @@ describe('cli', () => {
     const { cwd } = await createPlugin(
       { a: {} },
       {
-        'stylelint-doc-generator.config.js': "export default { ruleList: 'default.md' };",
-        'other.js': "export default { ruleList: 'other.md' };",
+        'stylelint-doc-generator.config.js': "export default { ruleListPath: 'default.md' };",
+        'other.js': "export default { ruleListPath: 'other.md' };",
         'empty.js': '',
         'broken.js': "throw new Error('broken');",
         'old-node.js': "throw Object.assign(new Error(), { code: 'ERR_UNKNOWN_FILE_EXTENSION' });",
@@ -105,7 +105,7 @@ describe('cli', () => {
   it('explains when it cannot create rule docs', async () => {
     const { cwd } = await createPlugin(
       { a: {} },
-      { 'sections.js': "export default { ruleDocs: 'README.md#{name}' };" },
+      { 'sections.js': "export default { ruleDocsPath: 'README.md#{name}' };" },
     );
 
     await expect(run(['--init-rule-docs', '--check'], cwd)).resolves.toBe(2);

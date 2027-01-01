@@ -11,7 +11,7 @@ describe('rule list', () => {
       a: {},
     });
 
-    await expect(plugin.generateList({ format: 'list' })).resolves.toBe(
+    await expect(plugin.generateList({ ruleListFormat: 'list' })).resolves.toBe(
       [
         '- [`a`](./src/rules/a/README.md): Disallow a.',
         '- [`b`](./src/rules/b/README.md): Disallow b (Autofixable).',
@@ -76,7 +76,7 @@ describe('rule list', () => {
       },
     ];
 
-    await expect(plugin.generateList({ presets, format: 'list' })).resolves.toBe(
+    await expect(plugin.generateList({ presets, ruleListFormat: 'list' })).resolves.toBe(
       [
         '- [`a`](./src/rules/a/README.md): Disallow a (Recommended).',
         '- [`b`](./src/rules/b/README.md): Disallow b.',
@@ -93,18 +93,18 @@ describe('rule list', () => {
     const plugin = await createPlugin({ 'block-a': {}, 'block-list-a': {}, 'max-a': {} });
 
     const list = await plugin.generateList({
-      groups: [
+      ruleListGroups: [
         { title: 'General', rules: ['*'] },
         { title: 'Block', rules: ['block-*'] },
         { title: 'Block list', rules: ['block-list-*'] },
       ],
     });
-    expect(list?.match(/^### .+|(?<=\[`).+(?=`)/gm)).toStrictEqual([
-      '### General',
+    expect(list?.match(/^## .+|(?<=\[`).+(?=`)/gm)).toStrictEqual([
+      '## General',
       'max-a',
-      '### Block',
+      '## Block',
       'block-a',
-      '### Block list',
+      '## Block list',
       'block-list-a',
     ]);
   });
@@ -112,9 +112,8 @@ describe('rule list', () => {
   it('groups rules in the order of the config', async () => {
     const plugin = await createPlugin({ 'at-if': {}, 'at-use': {}, 'no-at': {} });
     const config: Config = {
-      format: 'list',
-      headingLevel: 2,
-      groups: [
+      ruleListFormat: 'list',
+      ruleListGroups: [
         { title: 'If', rules: ['at-if'] },
         { title: 'At', rules: ['at-*'] },
         { title: 'General', rules: ['no-*'] },
@@ -133,13 +132,26 @@ describe('rule list', () => {
     );
   });
 
+  it.each([
+    ['# foo\n\n## Rules', '###'],
+    ['## Rules\n\n```sh\n# install\n```', '###'],
+    ['Rules\n=====', '##'],
+    ['###### Rules', '######'],
+    ['No heading', '#'],
+  ])('puts groups below the last heading: %j', async (intro, marks) => {
+    const plugin = await createPlugin({ a: {} }, { 'README.md': `${intro}\n\n${LIST_MARKERS}\n` });
+    const config: Config = { ruleListGroups: [{ title: 'All', rules: ['*'] }] };
+
+    await expect(plugin.generateList(config)).resolves.toMatch(new RegExp(`^${marks} All\n`));
+  });
+
   it('rejects ungrouped rules and unused patterns', async () => {
     const plugin = await createPlugin({ a: {}, b: {} });
 
     await expect(
-      plugin.generate({ groups: [{ title: 'A', rules: ['a', 'c-*'] }] }),
+      plugin.generate({ ruleListGroups: [{ title: 'A', rules: ['a', 'c-*'] }] }),
     ).rejects.toThrow(
-      'Fix "groups" in the config:\n  - "c-*" doesn\'t match any rule\n  - "b" isn\'t in any group',
+      'Fix "ruleListGroups" in the config:\n  - "c-*" doesn\'t match any rule\n  - "b" isn\'t in any group',
     );
   });
 });
@@ -152,7 +164,7 @@ describe('descriptions', () => {
       },
     });
 
-    await expect(plugin.generateList({ format: 'list' })).resolves.toBe(
+    await expect(plugin.generateList({ ruleListFormat: 'list' })).resolves.toBe(
       '- [`a`](./src/rules/a/README.md): Disallow a, or not.',
     );
   });
@@ -172,7 +184,7 @@ describe('descriptions', () => {
   ])('finds the first paragraph with %s', async (_name, docs) => {
     const plugin = await createPlugin({ a: { docs, meta: { fixable: true } } });
 
-    await expect(plugin.generateList({ format: 'list' })).resolves.toBe(
+    await expect(plugin.generateList({ ruleListFormat: 'list' })).resolves.toBe(
       '- [`a`](./src/rules/a/README.md): Disallow a (Autofixable).',
     );
     await expect(plugin.generateFile('src/rules/a/README.md')).resolves.toContain(
@@ -193,7 +205,7 @@ describe('descriptions', () => {
       },
     });
 
-    await expect(plugin.generateList({ format: 'list' })).resolves.toBe(
+    await expect(plugin.generateList({ ruleListFormat: 'list' })).resolves.toBe(
       '- [`a`](./src/rules/a/README.md): Disallow `x[i](j)`, see [`b`](./src/rules/a/b.md) and [c](<./src/rules/a/my c.md>)?',
     );
   });
@@ -217,7 +229,7 @@ describe('descriptions', () => {
       b: {},
     });
 
-    await expect(plugin.generateList({ format: 'list' })).resolves.toContain(
+    await expect(plugin.generateList({ ruleListFormat: 'list' })).resolves.toContain(
       '- [`a`](./src/rules/a/README.md): Like [b](./src/rules/b/README.md#options), [docs](https://example.com), [below](./src/rules/a/README.md#options), [one](https://example.com/1), [Two](./src/rules/two.md) and [three](https://example.com/3), not [four].',
     );
   });
@@ -230,7 +242,7 @@ describe('descriptions', () => {
 
     await expect(
       plugin.generateList({
-        format: 'list',
+        ruleListFormat: 'list',
         description: (_rule, docs) => /\*\*Summary:\*\* (?<text>.+)/.exec(docs)?.groups?.text,
       }),
     ).resolves.toBe(

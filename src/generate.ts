@@ -13,6 +13,7 @@ import {
   findBlock,
   findIntro,
   findSections,
+  getNextLevel,
   hasBlock,
   moveLinks,
   relativeLink,
@@ -54,14 +55,17 @@ interface RuleLocations {
   getFile: (rule: Rule) => string;
 }
 
-function locateRuleDocs(rules: ReadonlyArray<Rule>, { ruleDocs }: ResolvedConfig): RuleLocations {
-  if (rules.length > 1 && !ruleDocs.includes('{name}')) {
+function locateRuleDocs(
+  rules: ReadonlyArray<Rule>,
+  { ruleDocsPath }: ResolvedConfig,
+): RuleLocations {
+  if (rules.length > 1 && !ruleDocsPath.includes('{name}')) {
     throw new UserError(
-      `"ruleDocs" must contain "{name}", as the plugin has ${rules.length} rules. For sections of one file, use "${ruleDocs}${SECTION_SUFFIX}".`,
+      `"ruleDocsPath" must contain "{name}", as the plugin has ${rules.length} rules. For sections of one file, use "${ruleDocsPath}${SECTION_SUFFIX}".`,
     );
   }
-  const isSection = ruleDocs.endsWith(SECTION_SUFFIX);
-  const template = isSection ? ruleDocs.slice(0, -SECTION_SUFFIX.length) : ruleDocs;
+  const isSection = ruleDocsPath.endsWith(SECTION_SUFFIX);
+  const template = isSection ? ruleDocsPath.slice(0, -SECTION_SUFFIX.length) : ruleDocsPath;
   return { isSection, getFile: ({ name }) => template.replaceAll('{name}', name) };
 }
 
@@ -152,30 +156,34 @@ function documentRules(
 }
 
 async function updateRuleList(
-  ruleList: string,
+  ruleListPath: string,
   ruleDocs: ReadonlyArray<RuleDocs>,
   { config, cwd, files }: Context,
 ): Promise<void> {
-  const listPath = path.resolve(cwd, ruleList);
+  const listPath = path.resolve(cwd, ruleListPath);
   if (ruleDocs.some(({ anchor, filePath }) => anchor === undefined && filePath === listPath)) {
     throw new UserError(
-      `${ruleList} is both the "ruleList" and the "ruleDocs": set "ruleList" to false, or "ruleDocs" to "${ruleList}${SECTION_SUFFIX}"`,
+      `${ruleListPath} is both the "ruleListPath" and the "ruleDocsPath": set "ruleListPath" to false, or "ruleDocsPath" to "${ruleListPath}${SECTION_SUFFIX}"`,
     );
   }
   const markdown = await files.read(listPath);
   if (markdown === undefined) {
-    throw new UserError(`File not found: ${ruleList}`);
+    throw new UserError(`File not found: ${ruleListPath}`);
   }
   const block = findBlock(markdown, LIST_BLOCK);
   if (!block) {
     throw new UserError(
-      `Add these lines to ${ruleList}, where the rule list should go, or set "ruleList" to false:\n\n${createEmptyBlock(LIST_BLOCK)}`,
+      `Add these lines to ${ruleListPath}, where the rule list should go, or set "ruleListPath" to false:\n\n${createEmptyBlock(LIST_BLOCK)}`,
     );
   }
   const presets = await Promise.all(
     config.presets.map(async (preset) => resolvePreset(preset, cwd)),
   );
-  const list = createRuleList(documentRules(ruleDocs, config, listPath), { ...config, presets });
+  const list = createRuleList(
+    documentRules(ruleDocs, config, listPath),
+    { ...config, presets },
+    getNextLevel(markdown.slice(0, block.start)),
+  );
   files.update(listPath, replaceRange(markdown, block, createBlock(LIST_BLOCK, list)));
 }
 
@@ -225,7 +233,7 @@ export async function initRuleDocs(userConfig: Config, cwd: string): Promise<Arr
   const { getFile, isSection } = locateRuleDocs(rules, config);
   if (isSection) {
     throw new UserError(
-      `--init-rule-docs only creates files, and "${config.ruleDocs}" is a section: add the missing ones by hand`,
+      `--init-rule-docs only creates files, and "${config.ruleDocsPath}" is a section: add the missing ones by hand`,
     );
   }
   const missing = rules.filter((rule) => !existsSync(path.resolve(cwd, getFile(rule))));
@@ -247,9 +255,9 @@ export async function generate(userConfig: Config, cwd: string): Promise<Array<C
   const context: Context = { config, cwd, files };
   const ruleDocs = await readRuleDocs(rules, context);
 
-  const { ruleList } = config;
-  if (ruleList !== false) {
-    await updateRuleList(ruleList, ruleDocs, context);
+  const { ruleListPath } = config;
+  if (ruleListPath !== false) {
+    await updateRuleList(ruleListPath, ruleDocs, context);
   }
   if (config.notices) {
     for (const entry of ruleDocs) {

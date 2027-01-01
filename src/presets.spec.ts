@@ -23,7 +23,7 @@ describe('presets', () => {
     const config = { extends: 'config-strict', rules: { 'foo/d': true } };
 
     const list = await plugin.generateList({
-      format: 'list',
+      ruleListFormat: 'list',
       presets: [{ title: 'Strict', config }],
     });
     expect(findMarked(list)).toStrictEqual(['a', 'c', 'd']);
