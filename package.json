@@ -57,7 +57,7 @@
     "prepare": "lefthook install"
   },
   "dependencies": {
-    "diff": "^9.0.0"
+    "diff": "^10.0.0"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.6",
